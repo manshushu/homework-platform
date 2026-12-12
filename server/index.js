@@ -1,7 +1,10 @@
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const { getLocalIpAddresses } = require('./utils/ipHelper');
 const auth = require('./utils/auth');
+const { injectClassroomAdapter } = require('./utils/htmlEmbedInjector');
+const db = require('./db');
 
 auth.ensurePasswordInitialized();
 
@@ -38,13 +41,58 @@ app.get('/js/teacher.js', (req, res) => {
   return res.sendFile(path.join(__dirname, '..', 'public', 'js', 'teacher.js'));
 });
 
+app.get('/js/teacher-classroom.js', (req, res) => {
+  if (!auth.isTeacherAuthenticated(req)) {
+    return res.status(401).type('application/javascript').send('// auth required');
+  }
+  return res.sendFile(path.join(__dirname, '..', 'public', 'js', 'teacher-classroom.js'));
+});
+
+app.get('/js/teacher-designer.js', (req, res) => {
+  if (!auth.isTeacherAuthenticated(req)) {
+    return res.status(401).type('application/javascript').send('// auth required');
+  }
+  return res.sendFile(path.join(__dirname, '..', 'public', 'js', 'teacher-designer.js'));
+});
+
 // Static assets
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+// Serve uploaded classroom HTML apps with automatic zero-edit embed & tab adapter
+app.get(/^\/classroom-apps\/([^/]+)\/(.+\.html?)$/i, (req, res, next) => {
+  const tplId = decodeURIComponent(req.params[0] || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const relFile = decodeURIComponent(req.params[1] || '');
+  const baseDir = path.resolve(db.worksheetsDir, tplId);
+  const fullPath = path.resolve(baseDir, relFile);
+  if (!fullPath.startsWith(baseDir + path.sep) || !fs.existsSync(fullPath)) {
+    return next();
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  const rawHtml = fs.readFileSync(fullPath, 'utf8');
+  const embed = req.query.embed === '1';
+  const activityIndex = parseInt(req.query.activity || '0', 10) || 0;
+  if (embed || activityIndex > 0) {
+    return res.send(injectClassroomAdapter(rawHtml, { activityIndex, embed }));
+  }
+  return res.send(rawHtml);
+});
+
+app.use('/classroom-apps', express.static(db.worksheetsDir, {
+  setHeaders(res) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
+}));
+
 // API routes
 app.use('/api', require('./routes/api'));
+app.use('/api/classroom', require('./routes/classroom'));
 
 // Front-end route mappings
+app.get(['/worksheet', '/worksheet/'], (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', 'worksheet.html'));
+});
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));
 });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>课堂作业收发平台</title>
+  <title>上课平台</title>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
     <div class="brand">
       <div class="brand-icon">📁</div>
       <div>
-        <div class="brand-title">课堂作业收发平台</div>
+        <div class="brand-title">上课平台</div>
       </div>
       <span class="brand-badge">学生端</span>
     </div>
@@ -51,6 +51,26 @@
       </div>
     </section>
 
+    <!-- Classroom Learning Sheet Entry Card (Shown when teacher starts a batch for selected class) -->
+    <section id="classroomEntryCard" class="card" style="display: none; margin-bottom: 18px; border: 1.5px solid #93c5fd; background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);">
+      <div class="card-body" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span class="badge" style="background: #2563eb; color: #fff;">课堂学习单已开课</span>
+            <strong id="classroomEntryTitle" style="font-size: 17px; color: #0f172a;">课堂学习单</strong>
+          </div>
+          <div id="classroomEntryMeta" style="font-size: 13px; color: #475569; margin-top: 4px;">
+            本班正在进行课堂互动实验与记录，点击右侧按钮直接进入。
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <a id="btnEnterClassroom" href="/worksheet" class="btn btn-primary">
+            📝 进入课堂学习单
+          </a>
+        </div>
+      </div>
+    </section>
+
     <div class="student-grid">
 
       <!-- Left Column: Materials Download -->
@@ -81,6 +101,12 @@
           </div>
         </div>
         <div class="card-body">
+          <!-- Esc tip after drag-and-drop -->
+          <div id="dropEscTip" class="drop-esc-tip">
+            <span>✅ 文件已拖入！如果刚才点开了选文件窗口，直接按键盘左上角 <strong>Esc</strong> 键即可关闭。</span>
+            <button type="button" id="btnCloseDropEscTip" class="drop-esc-tip-close" title="知道了">✕</button>
+          </div>
+
           <!-- Notification Alert -->
           <div id="submitNotice" class="notice"></div>
 
@@ -112,10 +138,16 @@
               <label class="form-label">
                 作业文件 <span class="required">*</span>
               </label>
-              <div class="dropzone" id="dropzone">
+              <div class="dropzone dropzone-separated" id="dropzone">
                 <div class="dropzone-icon">📎</div>
-                <div class="dropzone-text">把文件拖到屏幕任意位置，或点击这里选择</div>
-                <div class="dropzone-sub">支持一次选多个文件</div>
+                <div class="dropzone-text">把作业文件直接拖到这里（或拖到屏幕任意位置）</div>
+                <div class="dropzone-actions-row">
+                  <button type="button" class="btn btn-outline btn-sm" id="btnPickFiles">
+                    📂 点此选择文件
+                  </button>
+                </div>
+                <div class="dropzone-sub">选好文件点窗口右下角【打开】即可；若改用拖拽，按 Esc 键可关掉选文件窗</div>
+                <div id="uploadPolicyHint" class="upload-policy-hint">限制：单文件 ≤ 20MB，最多 3 个文件</div>
                 <input type="file" id="fileInput" name="files" multiple>
               </div>
               <div id="fileInfo" style="display: none;" class="selected-file-list">
@@ -127,16 +159,18 @@
               </div>
             </div>
 
-            <div class="form-group">
+            <div class="form-group" style="margin-bottom: 10px;">
               <label class="form-label" for="note">
                 备注 <span style="font-size: 12px; color: var(--text-muted); font-weight: normal;">(选填)</span>
               </label>
               <input type="text" id="note" class="form-input" placeholder="给老师的说明（可不填）" maxlength="100">
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" id="btnSubmit">
-              <span id="btnSubmitText">🚀 提交作业</span>
-            </button>
+            <div class="submit-sticky-bar">
+              <button type="submit" class="btn btn-primary btn-block" id="btnSubmit">
+                <span id="btnSubmitText">🚀 提交作业</span>
+              </button>
+            </div>
           </form>
         </div>
       </section>

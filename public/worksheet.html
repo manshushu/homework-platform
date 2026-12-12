@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课堂学习单 - 上课平台</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/worksheet.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon">📝</div>
+      <div>
+        <div class="brand-title" id="wsHeaderTitle">课堂学习单</div>
+        <div style="font-size: 12px; color: var(--text-muted);" id="wsHeaderSub">正在连接课堂...</div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <span id="wsSyncPill" class="ws-sync-pill is-ok" style="display: none;">已同步</span>
+      <a href="/" class="btn btn-outline btn-sm">返回上课平台</a>
+    </div>
+  </header>
+
+  <main class="ws-main">
+    <div id="wsDemoBar" class="ws-demo-bar" style="display: none;">
+      <div class="ws-demo-bar-left">
+        <span class="badge" style="background:#2563eb; color:#fff;">教师演示模式</span>
+        <span style="font-size:12.5px; color:#1e3a8a; font-weight:600;">仅用于课堂投影讲解，不写入学生统计</span>
+      </div>
+      <div class="ws-demo-bar-actions">
+        <button type="button" class="btn btn-outline btn-sm" id="btnDemoReset">🔄 一键清空重置</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnDemoCollapse">收起</button>
+      </div>
+    </div>
+    <button type="button" id="wsDemoExpandBtn" class="ws-demo-expand-btn" style="display: none;">🖥️ 展开演示条</button>
+
+    <div id="wsReplayBar" class="ws-replay-bar" style="display: none;">
+      <div class="ws-replay-top">
+        <div class="ws-replay-student-group">
+          <span class="ws-replay-mode-pill">🎬 作答过程复盘</span>
+          <strong id="wsReplayStudentBadge" class="ws-replay-student-name">-</strong>
+          <span id="wsReplayStatusTag" class="ws-replay-status-tag"></span>
+          <div class="ws-replay-nav-students" id="wsReplayNavStudents" style="display: none;">
+            <button type="button" class="ws-replay-ctrl-btn" id="btnReplayPrevStudent" title="上一位学生">◀ 上一位</button>
+            <button type="button" class="ws-replay-ctrl-btn" id="btnReplayNextStudent" title="下一位学生">下一位 ▶</button>
+          </div>
+        </div>
+        <div class="ws-replay-controls-group">
+          <button type="button" class="ws-replay-ctrl-btn" id="btnWsReplayFirst" title="回到第 1 步">⏮</button>
+          <button type="button" class="ws-replay-ctrl-btn" id="btnWsReplayPrev">◀ 上一步</button>
+          <button type="button" class="ws-replay-ctrl-btn is-primary" id="btnWsReplayPlay">▶ 播放复盘</button>
+          <button type="button" class="ws-replay-ctrl-btn" id="btnWsReplayNext">下一步 ▶</button>
+          <select id="wsReplaySpeedSelect" class="ws-replay-ctrl-btn" aria-label="回放倍速">
+            <option value="1">1x 速</option>
+            <option value="2" selected>2x 速</option>
+            <option value="4">4x 速</option>
+            <option value="8">8x 速</option>
+          </select>
+          <span id="wsReplayStepText" class="ws-replay-step-text">第 0 / 0 步</span>
+          <button type="button" class="ws-replay-ctrl-btn" id="btnWsReplayToggleTimeline">时间轴</button>
+          <button type="button" class="ws-replay-ctrl-btn is-close" id="btnWsReplayClose" style="display: none;">✕ 关闭复盘</button>
+        </div>
+      </div>
+      <div class="ws-replay-scrubber-row">
+        <input type="range" id="wsReplayScrubber" min="0" max="0" value="0" class="ws-replay-scrubber">
+      </div>
+      <div id="wsReplaySpotlight" class="ws-replay-spotlight"></div>
+      <div id="wsReplayTimelinePanel" class="ws-replay-timeline-panel" style="display: none;"></div>
+    </div>
+
+    <section id="wsJoinCard" class="card ws-join-card" style="display: none;">
+      <div class="card-header">
+        <div class="card-title">进入课堂学习单</div>
+      </div>
+      <div class="card-body">
+        <div id="wsJoinNotice" class="notice"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="wsClassSelect">所在班级</label>
+            <select id="wsClassSelect" class="form-select">
+              <option value="">-- 请选择班级 --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="wsStudentNoSelect">我的学号</label>
+            <select id="wsStudentNoSelect" class="form-select">
+              <option value="">-- 请先选择班级 --</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="btnJoinWorksheet">进入课堂学习单</button>
+      </div>
+    </section>
+
+    <div id="wsWorkspace" style="display: none;">
+      <section class="ws-hero-card">
+        <div class="ws-hero-top">
+          <div>
+            <div class="ws-hero-kicker" id="wsLessonKicker">课堂学习单</div>
+            <h1 class="ws-hero-title" id="wsLessonTitle">加载中...</h1>
+          </div>
+          <div class="ws-identity-badge" id="wsIdentityBadge"></div>
+        </div>
+        <div class="ws-core-question" id="wsCoreQuestion"></div>
+        <div class="ws-privacy-note">
+          课堂操作和填写会自动实时保存。中途刷新或关闭网页，重选原班级学号即可继续。
+        </div>
+      </section>
+
+      <nav id="wsStepNav" class="ws-step-nav" aria-label="学习单步骤"></nav>
+
+      <div id="wsStatusBanner" class="ws-status-banner" style="display: none;"></div>
+
+      <div id="wsActivitiesContainer" class="ws-activities"></div>
+
+      <section class="ws-next-card" id="wsNextCard" style="display: none;">
+        <div>
+          <strong style="font-size: 15.5px;" id="wsNextTitle">完成本活动后解锁下一步</strong>
+          <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;" id="wsNextHint">
+            请先完成当前活动中的所有记录题，再点击右侧按钮进入下一个活动。
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnUnlockNext">完成本活动，进入下一步</button>
+      </section>
+
+      <section class="ws-submit-card" id="wsSubmitCard" style="display: none;">
+        <div>
+          <strong style="font-size: 16px;">完成并提交本课学习单</strong>
+          <div id="wsSubmitSummary" style="font-size: 13px; color: var(--text-muted); margin-top: 3px;">
+            全部活动已完成，点击右侧「交学习单」形成本节课记录。
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnSubmitWorksheet">交学习单</button>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/worksheet.js"></script>
+</body>
+</html>

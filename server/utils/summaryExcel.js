@@ -5,7 +5,7 @@ const { formatLocalDateTime } = require('./dateRange');
  * Build an Excel (.xlsx) buffer summarizing per-student homework submissions
  * for a given class (or all classes) and date range.
  */
-function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {}, records = [], submissions = [], historicalSubmissions = [] }) {
+function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {}, records = [], submissions = [], historicalSubmissions = [], classroomSubmissions = [] }) {
   const wb = XLSX.utils.book_new();
   const classLabel = className || '全部班级';
   const rangeLabel = dateRange.label || '全部历史';
@@ -26,7 +26,7 @@ function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {
 
   const dataRows = records.map((r) => {
     const fileDetails = Array.isArray(r.files) && r.files.length > 0
-      ? r.files.map((f) => `${f.original_name} (${f.submitted_at || ''})`).join('；')
+      ? r.files.map((f) => `${f.original_name}${f.grade_label ? ` [${f.grade_label}]` : ''} (${f.submitted_at || ''})`).join('；')
       : '-';
     return [
       r.class_name,
@@ -53,11 +53,19 @@ function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {
   ];
   XLSX.utils.book_append_sheet(wb, wsSummary, '提交汇总');
 
+  const gradeMap = {
+    excellent: '优秀',
+    good: '良好',
+    passed: '合格',
+    needs_revision: '待修改',
+    rejected: '已打回',
+    pending: '待检查'
+  };
   // Second sheet: detailed file list for convenient filtering
   const fileHeaderRows = [
     ['筛选班级', classLabel, '统计时间范围', rangeLabel, '生成时间', generatedAt],
     [],
-    ['班级', '学号', '姓名', '原始文件名', '提交时间', '文件大小(KB)']
+    ['班级', '学号', '姓名', '原始文件名', '提交时间', '文件大小(KB)', '批改等级', '分数']
   ];
   const fileRows = [
     ...submissions.map((s) => [
@@ -66,7 +74,9 @@ function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {
       s.student_name || '-',
       s.original_name || '',
       s.submitted_at || s.updated_at || '',
-      Number(((Number(s.file_size) || 0) / 1024).toFixed(1))
+      Number(((Number(s.file_size) || 0) / 1024).toFixed(1)),
+      gradeMap[s.check_status || 'pending'] || '待检查',
+      Number(s.check_score) || ''
     ]),
     ...historicalSubmissions.map((h) => [
       h.class_name || '',
@@ -74,7 +84,19 @@ function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {
       h.student_name || '-',
       `[历史补录] ${h.lesson_title} (${h.status_text || '已交'})`,
       h.submitted_at || '',
-      0
+      0,
+      h.status_text || '',
+      h.score ?? ''
+    ]),
+    ...classroomSubmissions.map((c) => [
+      c.class_name || '',
+      String(c.student_no).padStart(2, '0'),
+      c.student_name || '-',
+      `[课堂学习单] ${c.lesson_title}`,
+      c.submitted_at || '',
+      0,
+      gradeMap[c.check_status || 'pending'] || '待检查',
+      Number(c.check_score) || ''
     ])
   ];
   const wsFiles = XLSX.utils.aoa_to_sheet([...fileHeaderRows, ...fileRows]);
@@ -84,7 +106,9 @@ function buildStudentSummaryWorkbook({ className = '', dateRange = {}, stats = {
     { wch: 12 },
     { wch: 36 },
     { wch: 22 },
-    { wch: 14 }
+    { wch: 14 },
+    { wch: 12 },
+    { wch: 8 }
   ];
   XLSX.utils.book_append_sheet(wb, wsFiles, '文件明细');
 
