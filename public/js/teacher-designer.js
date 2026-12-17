@@ -57,7 +57,7 @@
     if (!body) return;
     body.innerHTML = `
       <div style="font-size:13.5px; color:var(--text-secondary); line-height:1.6;">
-        直接上传你平时备课用的 <strong>Word 学习单 (.docx)</strong> 和 <strong>离线互动网页 (.html)</strong>，系统会自动按「活动一 / 二 / 三」拆分题目、还原可填表格并内嵌网页。生成后可立即在网页里可见式修改。
+        直接上传你平时备课用的 <strong>Word 学习单 (.docx)</strong> 和 <strong>离线互动网页 (.html)</strong>，系统会按活动拆分题目并内嵌网页。单选题后独立一行写「答案：B」，可自动带入参考答案。生成后可立即在网页里可见式修改。
       </div>
 
       <div class="crd-drop-box ${state.selectedDocx ? 'is-ready' : ''}">
@@ -201,11 +201,19 @@
       document.getElementById('crCreateModal')?.classList.add('hidden');
       if (state.onSavedCallback) await state.onSavedCallback(res.data.id);
       openWithTemplateObj(res.data);
+      notifyWordAnswers(res.importAnswerSummary);
+      notifyHtmlBinding(res.importBindingSummary);
     }
 
     body.querySelector('#btnCrdGenerate')?.addEventListener('click', () => {
       submitFromFiles();
     });
+  }
+
+  function notifyHtmlBinding(summary) {
+    if (!summary) return;
+    const warnings = Array.isArray(summary.warnings) ? summary.warnings : [];
+    if (warnings.length) alert('互动网页有 ' + warnings.length + ' 处尚未确认对应，已保留未配对的活动。请在编辑预览中核对。\\n' + warnings.slice(0, 3).join('\\n'));
   }
 
   function openWithTemplateObj(tplObj) {
@@ -361,6 +369,12 @@
         </div>
       </div>
     `;
+  }
+
+  function notifyWordAnswers(summary) {
+    if (!summary || (!summary.imported && !summary.pending)) return;
+    alert('已识别 ' + summary.imported + ' 道单选题答案。' + (summary.pending
+      ? '另有 ' + summary.pending + ' 道未识别，请核对后点击「设为答案」。' : '请在编辑页核对。'));
   }
 
   function renderItemCard(act, aIdx, it, iIdx) {
@@ -625,6 +639,8 @@
       if (!res.success) { alert(res.message || '解析失败'); return; }
       if (state.onSavedCallback) await state.onSavedCallback(res.data.id);
       openWithTemplateObj(res.data);
+      notifyWordAnswers(res.importAnswerSummary);
+      notifyHtmlBinding(res.importBindingSummary);
     });
 
     ov.querySelector('#crdReplaceHtml')?.addEventListener('change', async (e) => {
@@ -639,6 +655,7 @@
       if (!res.success) { alert(res.message || '上传失败'); return; }
       if (state.onSavedCallback) await state.onSavedCallback(res.data.id);
       openWithTemplateObj(res.data);
+      notifyHtmlBinding(res.importBindingSummary);
     });
 
     ov.querySelectorAll('.crd-step-html-input').forEach((inp) => {

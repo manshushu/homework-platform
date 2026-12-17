@@ -13,7 +13,27 @@ const sseHub = require('../utils/sseHub');
 const homeworkChecker = require('../utils/homeworkChecker');
 const { notifyPetHomeworkStatus, notifyPetSwitchClass } = require('../utils/petSync');
 const { parseDocxWorksheet } = require('../utils/docxWorksheetParser');
+const { planLessonBinding } = require('../utils/worksheetHtmlBinding');
 const { formatLocalDateTime, resolveDateRange } = require('../utils/dateRange');
+
+function studentWorksheetTemplate(template) {
+  if (!template?.config) return template;
+  return {
+    ...template,
+    config: {
+      ...template.config,
+      activities: (template.config.activities || []).map((act) => ({
+        ...act,
+        items: (act.items || []).map(({ correctValue: _answer, ...item }) => ({
+          ...item,
+          ...(Array.isArray(item.rows) ? {
+            rows: item.rows.map((row) => row.map(({ correctValue: _cellAnswer, ...cell }) => cell))
+          } : {})
+        }))
+      }))
+    }
+  };
+}
 
 function toPetSyncRecord(petSync) {
   if (!petSync || typeof petSync !== 'object') return null;
@@ -35,7 +55,8 @@ async function executeClassroomAttemptCheck(attemptId) {
   const template = batch ? classroomDb.getTemplate(batch.templateId, batch.templateVersion) : null;
   if (!template) return null;
 
-  const answers = classroomDb.getAttemptAnswers(attempt.id);
+  const frozen=attempt.status==='submitted' && Array.isArray(attempt.submittedSnapshot?.items);
+  const answers = frozen ? attempt.submittedSnapshot.items : classroomDb.getAttemptAnswers(attempt.id);
   const events = classroomDb.getAttemptEvents(attempt.id);
   const checkCfg = db.getHomeworkCheckConfig();
 
@@ -46,6 +67,18 @@ async function executeClassroomAttemptCheck(attemptId) {
     config: checkCfg
   });
 
+  function checkCurrent(){
+    const current=classroomDb.getAttemptById(attempt.id);
+    if(!current || (current.checkSource==='teacher' && (attempt.checkSource!=='teacher'||current.checkedAt!==attempt.checkedAt))){
+      throw new Error('教师已经复核，未覆盖');
+    }
+    if(frozen&&current.status==='submitted'&&current.submittedAt===attempt.submittedAt)return;
+    const latest=classroomDb.getAttemptAnswers(attempt.id);
+    if(latest.length!==answers.length || answers.some(a=>!latest.some(b=>a.itemId===b.itemId&&a.version===b.version))){
+      throw new Error('作答已更新，请重新批改');
+    }
+  }
+  checkCurrent();
   let petSync = null;
   if (['passed', 'good', 'excellent'].includes(checkInfo.status)) {
     petSync = await notifyPetHomeworkStatus({
@@ -58,14 +91,17 @@ async function executeClassroomAttemptCheck(attemptId) {
     });
   }
 
+  checkCurrent();
   const petSyncRecord = toPetSyncRecord(petSync);
   const baseDetail = checkInfo.detail && typeof checkInfo.detail === 'object' ? checkInfo.detail : {};
+  const checkedAnswerVersions = Object.fromEntries((answers || []).map((a) => [a.itemId, a.version]));
+  const detailWithVersions = { ...baseDetail, checkedAnswerVersions };
   const updated = classroomDb.updateAttemptCheck(attempt.id, {
     checkStatus: checkInfo.status,
     checkSource: checkInfo.source,
     checkScore: checkInfo.score,
     checkFeedback: checkInfo.feedback,
-    checkDetail: petSyncRecord ? { ...baseDetail, petSync: petSyncRecord } : baseDetail
+    checkDetail: petSyncRecord ? { ...detailWithVersions, petSync: petSyncRecord } : detailWithVersions
   });
 
   sseHub.notifyTeacherClients('classroom_updated', {
@@ -270,7 +306,7 @@ router.post('/join', (req, res) => {
       data: {
         token,
         batch,
-        template: tpl,
+        template: studentWorksheetTemplate(tpl),
         attempt: classroomDb.getAttemptById(attempt.id),
         runs,
         answers,
@@ -300,7 +336,7 @@ router.get('/attempt/state', classroomAuth.requireStudentAttempt, (req, res) => 
       success: true,
       data: {
         batch,
-        template: tpl,
+        template: studentWorksheetTemplate(tpl),
         attempt,
         runs,
         answers,
@@ -331,6 +367,7 @@ router.post('/attempt/unlock-next', classroomAuth.requireStudentAttempt, (req, r
     const targetAct = activities[targetStep - 1] || null;
 
     const updated = classroomDb.updateAttemptUnlockedStep(attemptId, targetStep, targetAct?.id || '');
+    if (targetStep>1) require('../utils/stageLive').schedule(attemptId,activities[targetStep-2]?.id);
     const evId = `unlock_step_${targetStep}_${attemptId}`;
     classroomDb.recordEventsBatch({
       attemptId,
@@ -433,6 +470,9 @@ router.post('/answers', classroomAuth.requireStudentAttempt, (req, res) => {
       return res.status(400).json({ success: false, message: '缺少题目编号' });
     }
 
+    if(classroomDb.getAttemptById(attemptId)?.status==='submitted'){
+      return res.status(409).json({success:false,code:'ALREADY_SUBMITTED',message:'学习单已提交，答案已锁定'});
+    }
     const saveRes = classroomDb.saveAnswerWithVersion({
       attemptId,
       batchId,
@@ -478,6 +518,7 @@ router.post('/answers', classroomAuth.requireStudentAttempt, (req, res) => {
       }]
     });
 
+    require('../utils/stageLive').schedule(attemptId,activityId, true);
     sseHub.notifyTeacherClients('classroom_updated', {
       batchId,
       studentNo,
@@ -694,7 +735,7 @@ router.post('/templates/from-files', auth.requireTeacherAuth, uploadHtml.fields(
     }
 
     const targetId = existingTpl ? existingTpl.id : `lesson_${Date.now().toString(36)}`;
-    let hasHtml = Boolean(htmlFile) || Boolean(existingTpl?.htmlFiles?.length);
+    const hasHtml = Boolean(htmlFile) || Boolean(existingTpl?.htmlFiles?.length);
 
     let configObj;
     if (docxFile) {
@@ -702,7 +743,7 @@ router.post('/templates/from-files', auth.requireTeacherAuth, uploadHtml.fields(
       const fallbackTitle = path.basename(origDocxName, path.extname(origDocxName));
       configObj = parseDocxWorksheet(docxFile.buffer, {
         id: targetId,
-        hasHtml,
+        hasHtml: false,
         fallbackTitle
       });
       if (existingTpl) {
@@ -713,13 +754,6 @@ router.post('/templates/from-files', auth.requireTeacherAuth, uploadHtml.fields(
       }
     } else if (existingTpl) {
       configObj = { ...existingTpl.config, appUpdatedAt: Date.now() };
-      if (hasHtml) {
-        configObj.activities = (configObj.activities || []).map((act, idx) => ({
-          ...act,
-          iframeFile: act.iframeFile || 'app.html',
-          iframeQuery: act.iframeQuery || `?activity=${idx + 1}&embed=1`
-        }));
-      }
     } else {
       const origHtmlName = Buffer.from(htmlFile.originalname || '新课程', 'latin1').toString('utf8');
       const baseTitle = path.basename(origHtmlName, path.extname(origHtmlName));
@@ -751,6 +785,24 @@ router.post('/templates/from-files', auth.requireTeacherAuth, uploadHtml.fields(
           }
         ]
       };
+    }
+
+    let importBindingSummary = null;
+    if (hasHtml && (docxFile || htmlFile)) {
+      const sharedPath = path.join(db.worksheetsDir, targetId, 'app.html');
+      let sharedHtml = htmlFile ? htmlFile.buffer.toString('utf8') : '';
+      if (!htmlFile && fs.existsSync(sharedPath)) sharedHtml = fs.readFileSync(sharedPath, 'utf8');
+      const previous = existingTpl?.config?.activities || [];
+      if (sharedHtml) {
+        const binding = planLessonBinding(configObj.activities, sharedHtml, previous);
+        configObj.activities = binding.activities;
+        importBindingSummary = { attachments: binding.attachments, warnings: binding.warnings };
+      } else if (previous.length) {
+        configObj.activities = configObj.activities.map(act => {
+          const old = previous.find(x => x.id === act.id && x.title === act.title && x.iframeFile && x.iframeFile !== 'app.html');
+          return old ? { ...act, iframeFile: old.iframeFile, iframeQuery: old.iframeQuery } : act;
+        });
+      }
     }
 
     if (!existingId && !duplicateAction) {
@@ -785,9 +837,16 @@ router.post('/templates/from-files', auth.requireTeacherAuth, uploadHtml.fields(
     }
 
     const saved = classroomDb.saveTemplate(configObj);
+    const choices = docxFile ? saved.config.activities.flatMap((act) => act.items).filter((item) => item.type === 'single_choice') : [];
+    const importAnswerSummary = docxFile ? {
+      imported: choices.filter((item) => Boolean(item.correctValue)).length,
+      pending: choices.filter((item) => !item.correctValue).length
+    } : null;
     return res.json({
       success: true,
       data: saved,
+      importAnswerSummary,
+      importBindingSummary,
       message: `${existingTpl ? '已覆盖更新' : '已生成并保存'}「${saved.title}」（共 ${saved.config.activities.length} 个活动）`
     });
   } catch (err) {
@@ -839,6 +898,9 @@ router.post('/templates/:id/upload-html', auth.requireTeacherAuth, uploadHtml.si
     }
 
     const activityId = String(req.body.activityId || '').trim();
+    if (activityId && !(tpl.config.activities || []).some(x => x.id === activityId)) {
+      return res.status(400).json({ success: false, message: '所选活动不存在，请刷新后再上传。' });
+    }
     const safeId = classroomDb.sanitizeTemplateId(tpl.id);
     const targetDir = path.join(db.worksheetsDir, safeId);
     if (!fs.existsSync(targetDir)) {
@@ -1007,6 +1069,26 @@ router.get('/batches/:id/snapshot', auth.requireTeacherAuth, (req, res) => {
   }
 });
 
+router.post('/batches/:id/stage-review', auth.requireTeacherAuth, (req, res) => {
+  const { activityId, studentNo, revision, verdict } = req.body || {};
+  if (typeof activityId !== 'string' || typeof revision !== 'string' || !['met', 'retry', 'reset'].includes(verdict) || !Number.isInteger(studentNo)) {
+    return res.status(400).json({ success: false, message: '核对参数不正确' });
+  }
+  try {
+    const snapshot = aggregator.buildBatchSnapshot(req.params.id);
+    const review = snapshot?.stageAttainment?.find((r) => r.id === activityId)?.reviewers?.find((r) => r.studentNo === studentNo);
+    const attempt = classroomDb.getAttempt(req.params.id, studentNo);
+    if (!review || !attempt || review.revision !== revision) {
+      return res.status(409).json({ success: false, message: '作答已更新或证据未齐，请刷新后再核对。' });
+    }
+    require('../utils/stageReviewStore').save(attempt.id, activityId, revision, verdict);
+    sseHub.notifyTeacherClients('classroom_updated', { batchId: Number(req.params.id), studentNo, reason: 'stage_review' });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: '保存环节核对失败' });
+  }
+});
+
 router.get('/batches/:id/students/:studentNo', auth.requireTeacherAuth, (req, res) => {
   try {
     const studentNo = parseInt(req.params.studentNo, 10);
@@ -1079,6 +1161,9 @@ router.post('/batches/:id/students/:studentNo/recheck', auth.requireTeacherAuth,
     const attempt = classroomDb.getAttempt(batchId, studentNo);
     if (!attempt) {
       return res.status(404).json({ success: false, message: '未找到该生的学习单记录' });
+    }
+    if(req.query.preserveTeacher==='1' && attempt.checkSource==='teacher'){
+      return res.status(409).json({success:false,skipped:true,message:'已保留教师复核'});
     }
     const checked = await executeClassroomAttemptCheck(attempt.id);
     if (!checked) {

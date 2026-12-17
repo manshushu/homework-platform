@@ -42,6 +42,8 @@
     snapshot: null,
     viewMode: 'board', // 'board' | 'table'
     boardFullscreen: false,
+    attainmentDetailOpen: new Set(),
+    attainmentInfoOpen: false,
     historyOpen: false,
     historyBatches: [],
     historyFilters: {
@@ -366,9 +368,9 @@
       : '<div style="font-size:13px; color:var(--text-muted);">暂无操作记录</div>';
 
     const stCheck = d.student.checkStatus || 'pending';
-    const stGradeHtml = gradeBadge(stCheck, d.student.checkScore) || '<span class="badge badge-check-pending">待批改</span>';
+    const stGradeHtml = stCheck === 'pending' && d.student.checkDetail?.reviewNeeded ? '<span class="badge badge-check-revision">待核对</span>' : gradeBadge(stCheck, d.student.checkScore) || '<span class="badge badge-check-pending">待批改</span>';
     const stSourceText = checkSourceText(d.student.checkSource);
-    const stFeedback = d.student.checkFeedback || '尚未执行批改';
+    const stFeedback = (d.student.checkFeedback || '尚未执行批改') + (stCheck==='pending' && Number.isFinite(d.student.checkDetail?.confirmedScore) ? ' 已核对题目得分率 '+d.student.checkDetail.confirmedScore+'%，总评待确认。' : '');
     const petSync = d.student.checkDetail?.petSync || null;
     let petSyncHtml = '';
     if (petSync && petSync.summary) {
@@ -514,6 +516,8 @@
         correct: { label: '✓ 正确', cls: 'is-ok' },
         partial: { label: '◐ 部分正确', cls: 'is-warn' },
         wrong: { label: '✕ 待改进', cls: 'is-err' },
+        ungraded: { label: '只记录', cls: 'is-info' },
+        unclear: { label: '待核对', cls: 'is-warn' },
         missing: { label: '未作答', cls: 'is-warn' }
       };
       const vm = vMap[a.aiReview.verdict] || { label: '已评', cls: 'is-info' };
@@ -947,7 +951,8 @@
       list = list.filter((s) => s.hintCount > 0);
     }
     if (f.blockId) {
-      const blk = (snap.stumblingBlocks || []).find((b) => b.id === f.blockId);
+      const blk = (snap.stumblingBlocks || []).find((b) => b.id === f.blockId)
+        || (snap.stageAttainment || []).flatMap((r) => r.filters || []).find((b) => b.id === f.blockId);
       if (blk) {
         const set = new Set(blk.studentNos || []);
         list = list.filter((s) => set.has(s.studentNo));
@@ -1180,7 +1185,9 @@
       return;
     }
     const nonTeacher = submitted.filter((s) => s.checkSource !== 'teacher');
-    const targets = nonTeacher.length > 0 ? nonTeacher : submitted;
+    const targets = nonTeacher;
+    if (!targets.length) { alert('本批已提交的学习单均已由教师复核，未重新批改。'); return; }
+    const gradingBatchId=state.currentBatchId;
     const skipNote = (nonTeacher.length > 0 && submitted.length > nonTeacher.length)
       ? `\n已自动跳过 ${submitted.length - nonTeacher.length} 位教师人工复核过的学生。`
       : '';
@@ -1191,7 +1198,7 @@
     let nextIdx = 0;
     let done = 0;
     let aiCnt = 0;
-    let ruleCnt = 0;
+    let ruleCnt = 0, pendingCnt = 0, failedCnt = 0;
 
     const updateBtn = () => {
       if (btn && !state.batchCheckAbort) {
@@ -1207,12 +1214,13 @@
         if (idx >= targets.length) return;
         const stu = targets[idx];
         try {
-          const res = await apiJson(`/api/classroom/batches/${state.currentBatchId}/students/${stu.studentNo}/recheck`, { method: 'POST' });
+          const res = await apiJson(`/api/classroom/batches/${gradingBatchId}/students/${stu.studentNo}/recheck?preserveTeacher=1`, { method: 'POST' });
           if (res.success && res.checkInfo) {
-            if (res.checkInfo.source === 'ai') aiCnt += 1;
+            if (res.checkInfo.status === 'pending') pendingCnt += 1;
+            else if (res.checkInfo.source === 'ai') aiCnt += 1;
             else ruleCnt += 1;
-          }
-        } catch (e) {}
+          } else failedCnt++;
+        } catch (e) { failedCnt++; }
         done += 1;
         updateBtn();
       }
@@ -1229,7 +1237,7 @@
         btn.textContent = '批量 AI 批改本批';
       }
       await loadSnapshot();
-      alert(`${aborted ? '已停止' : '完成'}批量批改（处理 ${done}/${targets.length} 人：AI ${aiCnt} 人 · 规则 ${ruleCnt} 人）`);
+      alert(`${aborted ? '已停止' : '完成'}批量批改（处理 ${done}/${targets.length} 人：AI ${aiCnt} 人 · 规则 ${ruleCnt} 人 · 待核对 ${pendingCnt} 人 · 未更新 ${failedCnt} 人）`);
     }
   }
 
@@ -1548,6 +1556,109 @@
     `;
   }
 
+  function renderAttainmentHtml(rows) {
+    if (!rows.length) return '';
+    const labels = {
+      completed: '已完成',
+      met: '已达成',
+      retry: '需讲评',
+      review: '待教师核对',
+      incomplete: '未填齐',
+      noEvidence: '未留证据',
+      notStarted: '未到本环节',
+      unconfigured: '已到 · 无评价题'
+    };
+    const badgeHtml = (f, hasMissingKey = false) => `
+      <button type="button" class="cr-attain-badge" data-cr-attainment="${escapeHtml(f.id)}" data-evidence-status="${escapeHtml(f.status)}" aria-pressed="${state.filters.blockId === f.id}">
+        <b>${f.studentNos.length}</b> 人${f.status === 'unconfigured' && hasMissingKey ? '已到 · 待设答案' : (labels[f.status] || escapeHtml(f.status))}
+      </button>`;
+    const panelId = (i) => `crAttainDetail-${i}`;
+    const opened = state.attainmentDetailOpen;
+    const hasAi = rows.some((row) => row.aiJudgedCount > 0 || (row.reviewers || []).some((r) => r.source === 'ai'));
+    return `
+      <section style="flex-shrink:0" class="card cr-attain" aria-label="环节达成与卡点">
+        <div class="card-header cr-attain-header">
+          <strong>环节达成与卡点</strong>
+          <details class="cr-attain-info" data-cr-attain-info ${state.attainmentInfoOpen ? 'open' : ''}>
+            <summary>统计说明 <span aria-hidden="true">ⓘ</span></summary>
+            <p>达成率 = 已达成 ÷ 已判人数。已判人数含 AI 初判；已完成指必答项已填齐。无标准答案的单选只记录，未答和待核对不算错。点人数，可筛出对应学生。</p>
+          </details>
+        </div>
+        <div class="cr-attain-table-wrap">
+          <table class="cr-attain-table">
+            <thead><tr>
+              <th scope="col">学习环节</th><th scope="col">达成率</th><th scope="col">已判人数</th>
+              <th scope="col">课堂卡点</th><th scope="col"><span class="cr-attain-sr">详情</span></th>
+            </tr></thead>
+            <tbody>${rows.map((row, i) => {
+              const reviewers = row.reviewers || [];
+              const pendingCount = Number.isInteger(row.pendingReviewCount)
+                ? row.pendingReviewCount : reviewers.filter((r) => !r.verdict).length;
+              const aiCount = Number.isInteger(row.aiJudgedCount)
+                ? row.aiJudgedCount : reviewers.filter((r) => r.source === 'ai').length;
+              const available = (row.filters || []).filter((f) => f.studentNos.length || state.filters.blockId === f.id);
+              const primary = ['completed','met','retry','review','incomplete'].map((status) => available.find((f) => f.status === status)).filter(Boolean);
+              if (!primary.length) {
+                const next = ['noEvidence', 'review', 'notStarted', 'unconfigured'].map((status) => available.find((f) => f.status === status)).find(Boolean);
+                if (next) primary.push(next);
+              }
+              const current = available.find((f) => f.id === state.filters.blockId);
+              if (current && !primary.includes(current)) primary.push(current);
+              const secondary = available.filter((f) => !primary.includes(f));
+              const isOpen = opened.has(row.id);
+              const noKeyOnly=row.unkeyedChoiceCount && !row.evidenceCount;
+              const rateKnown = Number.isFinite(row.rate);
+              const shownRate = rateKnown ? Math.max(0, Math.min(100, row.rate)) : 0;
+              const title = String(row.title || '');
+              const shortTitle = title.split('｜')[0].replace(/^\s*(?:活动|环节)\s*[一二三四五六七八九十\d]+\s*[:：、]\s*/, '').trim() || title;
+              return `
+              <tr class="cr-attain-row">
+                <th scope="row"><span class="cr-attain-order">${String(row.order).padStart(2, '0')}</span> <span title="${escapeHtml(title)}">${escapeHtml(shortTitle)}</span></th>
+                <td>${rateKnown ? `<div class="cr-attain-rate"><strong>${shownRate}%</strong>
+                  <span class="cr-attain-bar" aria-hidden="true"><span style="width:${shownRate}%"></span></span></div>`
+                  : `<span class="cr-attain-muted" title="${noKeyOnly ? '只记录选择' : row.evidenceCount ? '尚未判定' : '未配置评价题'}">${noKeyOnly?'仅记录':pendingCount?'待核对':row.evidenceCount?'暂无判定':'无评价题'}</span>`}</td>
+                <td class="cr-attain-judged">${row.judged} / ${row.total}</td>
+                <td><div class="cr-attain-filters">${(row.filters||[]).filter(f=>['completed','met','retry','review'].includes(f.status)).map(f=>badgeHtml(f)).join('')}${primary.filter(f=>!['completed','met','retry','review'].includes(f.status)).map(f=>badgeHtml(f)).join('')}${row.unkeyedChoiceCount ? `<span class="cr-attain-muted">只记录 · ${row.unkeyedChoiceCount} 题</span>` : ''}</div></td>
+                <td><button type="button" class="cr-attain-expand" data-cr-attain-expand="${escapeHtml(row.id)}" aria-controls="${panelId(i)}"
+                  aria-expanded="${isOpen}" aria-label="第 ${row.order} 环节详情"><span aria-hidden="true">›</span></button></td>
+              </tr>
+              <tr class="cr-attain-detail" id="${panelId(i)}" ${isOpen ? '' : 'hidden'}>
+                <td colspan="5">
+                  ${secondary.length ? `<div class="cr-attain-filters">${secondary.map((f) => badgeHtml(f)).join('')}</div>` : ''}
+                  ${row.dominantWrong ? `<div class="cr-attain-tip">易错：${escapeHtml(row.dominantWrong.label)}（${row.dominantWrong.count} 人选错，最多误选「${escapeHtml(row.dominantWrong.topOption)}」）</div>` : ''}
+                  ${row.missing ? `<div class="cr-attain-tip">未填齐最多：${escapeHtml(row.missing.label)}（${row.missing.count} 人）</div>` : ''}
+                  ${row.unkeyedChoiceCount ? '<div class="cr-attain-tip">未设有效答案的单选只记录，其他评价题仍正常计算。</div>' : ''}
+                  ${!row.evidenceCount ? '<div class="cr-attain-tip">未配置必答题，此环节只统计参与情况。</div>' : ''}
+                  ${rateKnown && aiCount ? `<div class="cr-attain-tip">已判人数中，${aiCount} 人由 AI 初判。</div>` : ''}
+                  ${row.evidenceCount && !row.unkeyedChoiceCount && !secondary.length && !row.dominantWrong && !row.missing && !aiCount && !reviewers.length ? '<div class="cr-attain-tip">暂无其他卡点。</div>' : ''}
+                  ${reviewers.length ? `<details class="cr-attain-review" data-cr-review-list="${escapeHtml(row.id)}" ${state.attainmentReviewOpen?.has(row.id) ? 'open' : ''}>
+                    <summary>教师核对开放题（${pendingCount} 人待核对${aiCount ? `，${aiCount} 人 AI 初判可复核` : ''}）</summary>
+                    <div>${reviewers.map((r) => {
+                      const src = r.source || (r.verdict ? 'teacher' : '');
+                      const srcTag = src === 'teacher'
+                        ? `<span class="cr-attain-src is-teacher">${r.verdict === 'met' ? '教师已确认：已达成' : '教师标为需讲评'}</span>`
+                        : (src === 'ai'
+                          ? `<span class="cr-attain-src is-ai">${r.verdict === 'met' ? 'AI初判：已达成' : 'AI初判：需讲评'}</span>`
+                          : '');
+                      const actions = src === 'teacher' ? [['reset', '撤销核对']] : [['met', '确认达成'], ['retry', '标为需讲评']];
+                      return `<div class="cr-attain-reviewer">
+                        <b>${r.studentNo} 号${r.studentName ? ` ${escapeHtml(r.studentName)}` : ''}</b>
+                        <button type="button" class="btn btn-outline btn-sm" data-cr-student="${r.studentNo}">看原作答</button>
+                        ${srcTag}
+                        ${actions.map(([v, label]) => `
+                          <button type="button" class="btn btn-outline btn-sm" data-cr-stage-review="${escapeHtml(v)}"
+                            data-activity="${escapeHtml(row.id)}" data-student="${r.studentNo}" data-revision="${escapeHtml(r.revision)}">${label}</button>`).join('')}
+                      </div>`;
+                    }).join('')}</div></details>` : ''}
+                </td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>
+        ${hasAi ? '<p class="cr-attain-note">达成率含 AI 初判。</p>' : ''}
+      </section>`;
+  }
+
   function renderSnapshot() {
     const mount = document.getElementById('crSnapshotRoot');
     if (!mount) return;
@@ -1631,39 +1742,26 @@
             <button type="button" class="btn btn-outline btn-sm" id="btnCrBoardFullscreen">${state.boardFullscreen ? '退出全屏' : '全屏看板'}</button>
           </div>
         </div>
-        ${state.boardFullscreen ? `<div style="padding:10px 14px 0;">${overviewHtml}</div>` : ''}
+        ${state.boardFullscreen ? `<div style="padding:10px 14px 0;">${overviewHtml}</div>${renderAttainmentHtml(snap.stageAttainment || [])}` : ''}
         ${state.viewMode === 'board'
           ? renderBoardGridHtml(students, Math.max(1, activities.length))
           : renderTableHtml(students)}
       </div>
     `;
 
+    const processBlocks = (snap.stumblingBlocks || []).filter((b) => b.id === 'pending_record' || b.id === 'hint_usage');
+
     mount.innerHTML = `
       ${state.boardFullscreen ? '' : overviewHtml}
+      ${state.boardFullscreen ? '' : renderAttainmentHtml(snap.stageAttainment || [])}
 
-      ${!state.boardFullscreen && (ov.stepProgress || []).length > 0 ? `
-        <div class="cr-step-strip">
-          ${ov.stepProgress.map((sp) => `
-            <div class="cr-step-chip">
-              <span class="badge" style="background:var(--accent-soft); color:var(--accent);">第 ${sp.order} 步</span>
-              <span>${escapeHtml(sp.title)}</span>
-              <strong>${sp.reachedCount} 人到达</strong>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-
-      ${!state.boardFullscreen ? `
-        <div class="cr-blocks-grid">
-          ${(snap.stumblingBlocks || []).map((blk) => `
-            <div class="cr-block-card ${state.filters.blockId === blk.id ? 'is-active' : ''}" data-cr-block="${escapeHtml(blk.id)}">
-              <div class="cr-block-head">
-                <span class="cr-block-title">${escapeHtml(blk.title)}</span>
-                <span class="cr-block-ratio">${blk.hitCount} / ${blk.reachedCount}</span>
-              </div>
-              <div class="cr-block-summary">${escapeHtml(blk.summary)}</div>
-              ${blk.suggestedAction ? `<div class="cr-block-tip">${escapeHtml(blk.suggestedAction)}</div>` : ''}
-            </div>
+      ${!state.boardFullscreen && processBlocks.length > 0 ? `
+        <div class="cr-process-strip">
+          ${processBlocks.map((blk) => `
+            <button type="button" class="cr-process-pill ${state.filters.blockId === blk.id ? 'is-active' : ''}" data-cr-block="${escapeHtml(blk.id)}">
+              <span>${escapeHtml(blk.title)}</span>
+              <strong>${blk.hitCount} / ${blk.reachedCount}</strong>
+            </button>
           `).join('')}
         </div>
       ` : ''}
@@ -1701,6 +1799,60 @@
     mount.querySelector('#btnCrBoardFullscreen')?.addEventListener('click', () => {
       state.boardFullscreen = !state.boardFullscreen;
       renderSnapshot();
+    });
+
+    const info = mount.querySelector('[data-cr-attain-info]');
+    info?.addEventListener('toggle', () => { state.attainmentInfoOpen = info.open; });
+
+    mount.querySelectorAll('[data-cr-attain-expand]').forEach((el) => el.addEventListener('click', () => {
+      const panel = mount.querySelector('#' + el.getAttribute('aria-controls'));
+      if (!panel) return;
+      const key = el.dataset.crAttainExpand;
+      const opened = state.attainmentDetailOpen;
+      const expand = !opened.has(key);
+      if (expand) opened.add(key);
+      else opened.delete(key);
+      panel.hidden = !expand;
+      el.setAttribute('aria-expanded', String(expand));
+    }));
+
+    mount.querySelectorAll('[data-cr-review-list]').forEach((el) => el.addEventListener('toggle', () => {
+      state.attainmentReviewOpen ||= new Set();
+      if (el.open) state.attainmentReviewOpen.add(el.dataset.crReviewList);
+      else state.attainmentReviewOpen.delete(el.dataset.crReviewList);
+    }));
+
+    mount.querySelectorAll('[data-cr-stage-review]').forEach((el) => el.addEventListener('click', async () => {
+      const { activity, student, revision, crStageReview } = el.dataset;
+      if (!state.currentBatchId) return;
+      el.disabled = true;
+      try {
+        const res = await apiJson(`/api/classroom/batches/${state.currentBatchId}/stage-review`, {
+          method: 'POST',
+          body: JSON.stringify({
+            activityId: activity,
+            studentNo: Number(student),
+            revision,
+            verdict: crStageReview
+          })
+        });
+        if (!res.success) alert(res.message || '未能保存本次核对');
+        await loadSnapshot();
+      } catch (e) {
+        alert('未能保存本次核对');
+      } finally {
+        el.disabled = false;
+      }
+    }));
+
+    mount.querySelectorAll('[data-cr-attainment]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.crAttainment;
+        const next = state.filters.blockId === id ? '' : id;
+        state.filters = { ...state.filters, status: '', activity: '', hintOnly: false, keyword: '', blockId: next };
+        renderSnapshot();
+        if (next) mount.querySelector('#btnCrClearBlock')?.scrollIntoView({ block: 'nearest' });
+      });
     });
 
     mount.querySelectorAll('[data-cr-block]').forEach((el) => {

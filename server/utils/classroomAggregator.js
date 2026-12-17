@@ -1,5 +1,7 @@
 const db = require('../db');
 const classroomDb = require('../classroomDb');
+const { buildStageAttainment } = require('./stageAttainment');
+const stageReviewStore = require('./stageReviewStore');
 
 const OFFLINE_THRESHOLD_MS = 20 * 1000;
 const IDLE_THRESHOLD_MS = 180 * 1000;
@@ -365,6 +367,15 @@ function buildBatchSnapshot(batchId) {
       delayedCount: offlineCount,
       stepProgress
     },
+    stageAttainment: buildStageAttainment(
+      activities,
+      allNos,
+      answersByNo,
+      eventsByNo,
+      attemptByNo,
+      stageReviewStore.readBatch(batch.id),
+      nameByNo
+    ),
     stumblingBlocks: blocks,
     students,
     generatedAt: new Date().toISOString()
@@ -436,11 +447,12 @@ function buildAttemptDetail(batchId, studentNo) {
   const runMap = new Map(runs.map((r) => [r.runId, r]));
   const itemReviews = Array.isArray(attempt.checkDetail?.itemReviews) ? attempt.checkDetail.itemReviews : [];
   const reviewMap = new Map(itemReviews.map((r) => [r.itemId, r]));
+  const versions=attempt.checkDetail?.checkedAnswerVersions;
 
   const answers = classroomDb.getAttemptAnswers(attempt.id).map((a) => {
     const meta = itemMetaMap.get(a.itemId);
     const val = formatAnswerText(a);
-    const isCorrect = meta?.correctValue ? val === meta.correctValue : null;
+    const isCorrect = meta?.type==='single_choice' && meta.correctValue ? require('./evidenceGrading').norm(val) === require('./evidenceGrading').norm(meta.correctValue) : null;
     return {
       ...a,
       itemType: meta?.type || 'short_text',
@@ -448,7 +460,7 @@ function buildAttemptDetail(batchId, studentNo) {
       activityTitle: activityTitleMap.get(a.activityId) || a.activityId,
       correctValue: meta?.correctValue || '',
       isCorrect,
-      aiReview: reviewMap.get(a.itemId) || null,
+      aiReview: versions && Number(versions[a.itemId])!==Number(a.version) ? null : reviewMap.get(a.itemId) || null,
       tableHeaders: meta?.headers || null,
       tableRows: meta?.rows || null,
       referencedRun: a.referencedRunId ? (runMap.get(a.referencedRunId) || null) : null

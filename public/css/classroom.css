@@ -1126,3 +1126,55 @@
 .cr-stu-quick-replay:hover {
   background: var(--bg-subtle);
 }
+
+/* Teacher-only stage evidence panel */
+.cr-attain { margin: 0 0 12px; }
+.cr-attain-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cr-attain-info { position: relative; flex-shrink: 0; font-size: 13px; color: #47617b; }
+.cr-attain-info summary { cursor: pointer; }
+.cr-attain-info p { position: absolute; z-index: 2; right: 0; top: 100%; width: min(300px, 72vw); margin: 6px 0 0; padding: 10px 12px; background: #fff; border: 1px solid #dce5ef; border-radius: 8px; box-shadow: 0 4px 14px #18335218; }
+.cr-attain-table-wrap { margin: 0 14px; overflow-x: auto; }
+.cr-attain-table-wrap:last-child { margin-bottom: 12px; }
+.cr-attain-table { width: 100%; min-width: 580px; border-collapse: separate; border-spacing: 0; text-align: left; }
+.cr-attain-table thead th { background: #eef4fb; color: #435b75; font-size: 13px; padding: 8px 10px; }
+.cr-attain-table thead th:first-child { border-radius: 7px 0 0 7px; }
+.cr-attain-table thead th:last-child { border-radius: 0 7px 7px 0; }
+.cr-attain-table thead th:nth-child(1) { width: 31%; }
+.cr-attain-table thead th:nth-child(2) { width: 24%; }
+.cr-attain-table thead th:nth-child(3) { width: 13%; }
+.cr-attain-table thead th:last-child { width: 36px; }
+.cr-attain-row th, .cr-attain-row td { padding: 8px 10px; border-bottom: 1px solid #e6edf4; vertical-align: middle; }
+.cr-attain-row th { color: #203752; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.cr-attain-row td:last-child { text-align: right; }
+.cr-attain-order { margin-right: 5px; color: #536b84; font-variant-numeric: tabular-nums; }
+.cr-attain-rate { display: flex; align-items: center; gap: 8px; color: #18476b; font-variant-numeric: tabular-nums; }
+.cr-attain-rate strong { font-size: 20px; min-width: 49px; }
+.cr-attain-bar { display: block; flex: 1; min-width: 34px; max-width: 138px; height: 7px; border-radius: 9px; background: #e4edf7; overflow: hidden; }
+.cr-attain-bar span { display: block; height: 100%; background: #4b90dd; border-radius: inherit; }
+.cr-attain-judged, .cr-attain-muted { color: #48627d; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cr-attain-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+.cr-attain-badge { padding: 4px 8px; border: 1px solid transparent; font: inherit; font-size: 12px; cursor: pointer; border-radius: 6px; color: #374c61; background: #eef2f6; white-space: nowrap; }
+.cr-attain-badge[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 1px; }
+.cr-attain-badge[data-evidence-status="retry"] { color: #863d19; background: #fce7dc; }
+.cr-attain-badge[data-evidence-status="incomplete"],
+.cr-attain-badge[data-evidence-status="noEvidence"] { color: #765000; background: #fff1ce; }
+.cr-attain-expand { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #375c83; font: inherit; font-size: 23px; cursor: pointer; }
+.cr-attain-expand:hover { background: #eef4fb; }
+.cr-attain-expand[aria-expanded="true"] span { transform: rotate(90deg); }
+.cr-attain-detail[hidden] { display: none; }
+.cr-attain-detail td { padding: 9px 12px 12px; background: #f7faff; border-bottom: 1px solid #e6edf4; }
+.cr-attain-tip { color: #3e5368; font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
+.cr-attain-note { margin: 0; padding: 8px 24px 12px; font-size: 12px; color: #546d87; }
+.cr-attain-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.cr-attain-review { margin-top: 8px; color: #34516b; font-size: 13px; }
+.cr-attain-review summary { cursor: pointer; }
+.cr-attain-reviewer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.cr-attain-src { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+.cr-attain-src.is-ai { color: #245694; background: #eaf1ff; }
+.cr-attain-src.is-teacher { color: #096345; background: #dcf5e9; }
+
+.cr-process-strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.cr-process-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid #dce5ef; border-radius: 999px; background: #fff; color: #34516b; font: inherit; font-size: 13px; cursor: pointer; }
+.cr-process-pill:hover { background: var(--bg-subtle); }
+.cr-process-pill.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }

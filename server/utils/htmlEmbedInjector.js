@@ -63,7 +63,8 @@ function injectClassroomAdapter(htmlContent, { activityIndex = 0, embed = false 
 
   function trySwitchTab() {
     if (targetTab < 1) return;
-    var btns = document.querySelectorAll('nav button, .tabs button, [role="tab"], button[data-tab], button[id^="tab"]');
+    var btns = document.querySelectorAll('button[data-tab], button[aria-controls], button[role="tab"]');
+    if (!btns.length) btns = document.querySelectorAll('nav button, .tabs button, [role="tab"], button[id^="tab"]');
     if (btns && btns.length >= targetTab) {
       var targetBtn = btns[targetTab - 1];
       var isAlreadyActive = targetBtn.classList.contains('active') || targetBtn.getAttribute('aria-selected') === 'true';

@@ -547,7 +547,11 @@ const classroomDb = {
                 type: cell?.type === 'choice' ? 'choice' : (cell?.type === 'input' ? 'input' : 'text'),
                 text: String(cell?.text || '').trim(),
                 placeholder: String(cell?.placeholder || '').trim(),
-                options: Array.isArray(cell?.options) ? cell.options.map((o) => String(o || '').trim()).filter(Boolean) : []
+                options: Array.isArray(cell?.options) ? cell.options.map((o) => String(o || '').trim()).filter(Boolean) : [],
+                ...(cell?.multi ? { multi: true } : {}),
+                ...(cell?.correctValue !== undefined && String(cell.correctValue).trim() !== ''
+                  ? { correctValue: String(cell.correctValue).trim() }
+                  : {})
               })))
             : [];
         }

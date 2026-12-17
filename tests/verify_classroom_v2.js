@@ -59,6 +59,7 @@ async function run() {
     });
   });
 
+  let invalidReview=false;
   const mockAiServer = http.createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c.toString(); });
@@ -71,8 +72,11 @@ async function run() {
               status: 'excellent',
               score: 91,
               feedback: '结合分词实验观察清晰，结论准确',
-              itemReviews: [
-                { itemId: 'item_1_cut1', verdict: 'correct', comment: '断句准确符合语义' }
+              itemReviews: invalidReview?[]:[
+                { itemId:'item_1_cut1',verdict:'correct',quote:'乒乓球拍',comment:'断句准确符合语义'},
+                { itemId:'item_1_cut2',verdict:'correct',quote:'拍卖',comment:'正确'},
+                { itemId:'item_2_tbl',verdict:'correct',quote:'研究',comment:'正确'},
+                { itemId:'item_3_count',verdict:'correct',quote:'字符',comment:'正确'}
               ]
             })
           }
@@ -187,6 +191,20 @@ async function run() {
     assert(ansEvents[1].gapSec >= 1, '复盘事件应包含停顿间隔 gapSec');
     console.log('✅ 3. 逐版答案快照与复盘时间轴数据验证通过');
 
+    // A model-supplied overall score is ignored. Provide actual answers for every item.
+    for(const token of [tok1,tok2]){
+      for(const [activityId,itemId,v] of [
+        ['act_1','item_1_cut1','乒乓球拍 / 卖 / 完了'],
+        ['act_1','item_1_cut2','乒乓球 / 拍卖 / 完了'],
+        ['act_1','item_1_choice','B'],['act_2','item_2_conclusion','B'],
+        ['act_2','item_2_tbl',{cells:{'0_2':'研究 / 生命 / 的 / 起源','0_3':'逆向','1_1':'南京市长','1_2':'南京市','1_3':'逆向','2_1':'他','2_2':'他们','2_3':'正向'}}],
+        ['act_3','item_3_count','7个字符，3个词元'],['act_3','item_3_choice','B']
+      ]){
+        if(token===tok1&&itemId==='item_1_cut1')continue;
+        const result=await reqJson('/api/classroom/answers',{method:'POST',token,body:{activityId,itemId,answer:typeof v==='string'?{value:v}:v,baseVersion:0}});
+        assert.equal(result.status,200);
+      }
+    }
     // 4. Classroom submit syncs to /api/submissions and /api/broadcast (without leaking names)
     const subRes = await reqJson('/api/classroom/submit', { method: 'POST', token: tok1, body: {} });
     assert.strictEqual(subRes.status, 200);
@@ -240,6 +258,7 @@ async function run() {
           enabled: true,
           aiEnabled: true,
           autoUnlockPet: true,
+          sendPetEntryOnPass: true,
           aiChannels: [{
             id: 'mock_ch',
             name: 'MockAI',
@@ -262,19 +281,26 @@ async function run() {
     assert.strictEqual(aiRecheck.status, 200);
     assert.strictEqual(aiRecheck.json.checkInfo.source, 'ai');
     assert.strictEqual(aiRecheck.json.checkInfo.status, 'excellent');
-    assert.strictEqual(aiRecheck.json.checkInfo.score, 91);
+    assert.strictEqual(aiRecheck.json.checkInfo.score, 100);
     assert(petEvents.some((e) => e.studentNo === 1 && e.status === 'excellent'), 'AI 批改优秀后应联动电子宠物');
 
     // Verify /api/submissions & /api/classroom/batches/:id/students/:no reflect AI result
     const subsAfterAi = await reqJson(`/api/submissions?class_name=${encodeURIComponent('七年级4班')}&scope=today`, { cookie: teacherCookie });
     const crAfterAi = subsAfterAi.json.data.find((x) => x.record_type === 'classroom' && x.student_no === 1);
     assert.strictEqual(crAfterAi.check_status, 'excellent');
-    assert.strictEqual(crAfterAi.check_score, 91);
+    assert.strictEqual(crAfterAi.check_score, 100);
 
     const detailAfterAi = (await reqJson(`/api/classroom/batches/${batchId}/students/1`, { cookie: teacherCookie })).json.data;
     assert.strictEqual(detailAfterAi.student.checkStatus, 'excellent');
     const ansWithRev = detailAfterAi.answers.find((a) => a.itemId === 'item_1_cut1');
     assert(ansWithRev && ansWithRev.aiReview && ansWithRev.aiReview.verdict === 'correct', '详情答案应挂载逐题 aiReview');
+
+    const statusUrl='/api/submission-status?class_name='+encodeURIComponent('七年级4班')+'&student_no=1';
+    const statusAfterGrade=await reqJson(statusUrl);
+    assert.equal(statusAfterGrade.json.data.classroomPassed,true);
+    assert.equal(statusAfterGrade.json.data.petEntryEnabled,true);
+    const publicPolicy=await reqJson('/api/upload-policy');
+    assert(!Object.hasOwn(publicPolicy.json.data,'lessonPrompt'),'学生端不得获得老师批改规则');
 
     // 6c. Teacher manual review (rejected -> pet sync)
     const revRes = await reqJson(`/api/classroom/batches/${batchId}/students/1/review`, {
@@ -284,8 +310,12 @@ async function run() {
     });
     assert.strictEqual(revRes.status, 200);
     assert.strictEqual(revRes.json.data.checkStatus, 'rejected');
+    assert.equal((await reqJson(statusUrl)).json.data.classroomPassed,false);
     assert(petEvents.some((e) => e.studentNo === 1 && e.status === 'rejected' && e.source === 'teacher'), '教师打回学习单应联动宠物收回权限');
 
+    const kept=await reqJson(`/api/classroom/batches/${batchId}/students/1/recheck?preserveTeacher=1`,{method:'POST',cookie:teacherCookie});
+    assert.equal(kept.status,409);
+    assert.equal(kept.json.skipped,true);
     // 6d. Auto-check on student /submit when enabled
     const sub2Res = await reqJson('/api/classroom/submit', { method: 'POST', token: tok2, body: {} });
     assert.strictEqual(sub2Res.status, 200);
@@ -293,6 +323,52 @@ async function run() {
     assert.strictEqual(detail2AfterSubmit.student.checkStatus, 'excellent', '开启自动检查后交学习单应自动触发 AI 批改');
 
     console.log('✅ 6. 课堂学习单 AI 批改、本地降级、人工复核与宠物联动验证通过');
+
+    const usageDenied = await reqJson('/api/check-settings/ai-usage');
+    assert([401,403].includes(usageDenied.status));
+    const usageAllowed = await reqJson('/api/check-settings/ai-usage', {cookie:teacherCookie});
+    assert.equal(usageAllowed.status,200);
+    assert(usageAllowed.json.data.some(row=>row.model==='mock-gpt' && row.calls>=2 && row.total===null));
+    const trial = await reqJson('/api/check-settings', {method:'PUT',cookie:teacherCookie,body:{checkConfig:{evidenceGrading:true}}});
+    assert.equal(trial.status,200);
+    const persisted = await reqJson('/api/check-settings',{cookie:teacherCookie});
+    assert.equal(persisted.json.data.checkConfig.evidenceGrading,true);
+    invalidReview=true;
+    const onlineGrade = await reqJson('/api/classroom/batches/'+batchId+'/students/1/recheck',{method:'POST',cookie:teacherCookie});
+    assert.equal(onlineGrade.status,200);
+    assert.equal(onlineGrade.json.checkInfo.status,'pending','Legacy-format model response must not earn a grade in trial');
+    assert.equal(onlineGrade.json.checkInfo.detail.reviewNeeded,true);
+    console.log('PASS usage auth, persisted opt-in, invalid AI result held for review via server');
+
+    const ns=sqlite.prepare("INSERT INTO lesson_presets(name,prompt,reference_files) VALUES (?,?,?)");
+    const firstPreset=Number(ns.run('试验课甲','第一节课测试标准','[]').lastInsertRowid);
+    const pickedPreset=Number(ns.run('试验课乙','第二节课测试标准','[]').lastInsertRowid);
+    const cfgPinned=await reqJson('/api/check-settings',{method:'PUT',cookie:teacherCookie,body:{checkConfig:{aiEnabled:false,activePresetId:firstPreset,autoMatchPreset:false}}});
+    assert.equal(cfgPinned.status,200);
+    const exercise=path.join(tmpStorage,'submissions','trial_file.txt');
+    fs.writeFileSync(exercise,'A sufficiently long runnable class exercise with several non-empty lines.\nsecond line\nthird line\n');
+    const insert=sqlite.prepare('INSERT INTO submissions(class_name,student_no,original_name,stored_name,file_path,file_size,check_status,check_source,check_score) VALUES(?,?,?,?,?,?,?,?,?)');
+    const add=(number,status,source,score)=>Number(insert.run('七年级4班',number,'sample.txt','trial_file.txt',exercise,fs.statSync(exercise).size,status,source,score).lastInsertRowid);
+    const f1=add(1,'pending','',0),f2=add(2,'excellent','teacher',91),f3=add(3,'pending','',0);
+    const furl=(x)=>'/api/submissions/'+x+'/recheck';
+    const req=(x,body)=>reqJson(furl(x),{method:'POST',cookie:teacherCookie,body});
+    assert.equal((await reqJson(furl(f1),{method:'POST',body:{presetId:pickedPreset}})).status,401);
+    const autoFile=await req(f1,{keepTeacherReview:true});
+    assert.equal(autoFile.status,200);
+    assert.equal(autoFile.json.checkInfo.detail.reviewReason,'lesson_not_identified');
+    assert.equal((await req(f1,{presetId:99999})).status,404);
+    assert.equal(sqlite.prepare('SELECT check_status FROM submissions WHERE id=?').get(f1).check_status,'pending');
+    const fileA=await req(f1,{presetId:pickedPreset,keepTeacherReview:true});
+    assert.equal(fileA.status,200);assert.equal(fileA.json.checkInfo.detail.matchMethod,'pinned');assert.equal(fileA.json.checkInfo.detail.matchedPresetId,pickedPreset);
+    const fileB=await req(f3,{presetId:pickedPreset,keepTeacherReview:true});
+    assert.equal(fileB.status,200);assert.equal(fileB.json.checkInfo.detail.matchedPresetId,pickedPreset);
+    const old=await req(f2,{presetId:pickedPreset,keepTeacherReview:true});
+    assert.equal(old.status,409);assert.equal(old.json.skipped,true);
+    assert.equal(sqlite.prepare('SELECT check_score FROM submissions WHERE id=?').get(f2).check_score,91);
+    const stillGlobal=await reqJson('/api/check-settings',{cookie:teacherCookie});
+    assert.equal(stillGlobal.json.data.checkConfig.activePresetId,firstPreset);
+    console.log('PASS file grading selected course, invalid ID rejected, teacher grade preserved, settings unchanged');
+
 
     sqlite.close();
   } finally {

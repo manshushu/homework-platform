@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 
-const COOKIE_NAME = 'hp_classroom_attempt';
+const COOKIE_NAME = process.env.HOMEWORK_PREVIEW==='1' ? 'hp_preview_classroom_attempt' : 'hp_classroom_attempt';
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
 function getClassroomSecret() {

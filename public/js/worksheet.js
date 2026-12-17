@@ -140,7 +140,8 @@
     try {
       const { status, json } = await apiFetch('/api/classroom/events', {
         method: 'POST',
-        body: JSON.stringify({ events: batchSlice, flush: allowFlushClosed })
+        body: JSON.stringify({ events: batchSlice, flush: allowFlushClosed }),
+        signal: AbortSignal.timeout(3500)
       });
       if (json.success && json.data) {
         const ackSet = new Set(json.data.ackEventIds || []);
@@ -200,7 +201,7 @@
     if (state.attempt?.status === 'submitted') {
       banner.className = 'ws-status-banner';
       banner.style.display = 'block';
-      banner.textContent = `学习单已提交（${state.attempt.submittedAt || ''}），如需补充修改可继续编辑后同步。`;
+      banner.textContent = `学习单已提交（${state.attempt.submittedAt || ''}），答案已锁定。`;
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.textContent = '已提交学习单';
@@ -273,12 +274,13 @@
 
   function renderItemBlock(act, item) {
     const saved = state.answersByItem[item.id];
-    const val = saved?.answer?.value ?? '';
-    const readonly = state.isReplay || state.batch?.status !== 'active';
+    const draft = !state.isReplay && failed.get(item.id)?.answerObj;
+    const val = (draft || saved?.answer)?.value ?? '';
+    const readonly = state.attempt?.status==='submitted' || state.isReplay || state.batch?.status !== 'active';
 
     let inputHtml = '';
     if (item.type === 'table') {
-      const cells = saved?.answer?.cells || {};
+      const cells = (draft || saved?.answer)?.cells || {};
       const headers = item.headers || [];
       const rows = item.rows || [];
       inputHtml = `
@@ -308,19 +310,26 @@
                       </td>`;
                     }
                     if (cell.type === 'choice') {
+                      const isMulti = Boolean(cell.multi);
+                      const selectedSet = isMulti
+                        ? new Set(cellVal.split('、').map((s) => s.trim()).filter(Boolean))
+                        : null;
                       return `<td>
-                        <div class="ws-cell-choice-group">
-                          ${(cell.options || []).map((op) => `
-                            <button type="button" class="ws-cell-choice-btn ${cellVal === op ? 'is-selected' : ''}"
+                        <div class="ws-cell-choice-group"${isMulti ? ' title="可多选"' : ''}>
+                          ${(cell.options || []).map((op) => {
+                            const isSel = isMulti ? selectedSet.has(op) : cellVal === op;
+                            return `
+                            <button type="button" class="ws-cell-choice-btn ${isSel ? 'is-selected' : ''}"
                               data-ws-action="pick-table-choice"
                               data-activity-id="${escapeHtml(act.id)}"
                               data-item-id="${escapeHtml(item.id)}"
                               data-cell-key="${key}"
                               data-value="${escapeHtml(op)}"
+                              ${isMulti ? 'data-multi="1"' : ''}
                               ${readonly ? 'disabled' : ''}>
                               ${escapeHtml(op)}
-                            </button>
-                          `).join('')}
+                            </button>`;
+                          }).join('')}
                         </div>
                       </td>`;
                     }
@@ -363,6 +372,7 @@
     const itemHint = item.hint || '';
     const hintShown = (state.hintsByKey[item.id] || []).length > 0;
     const isReplayChanged = state.isReplay && state.replayLastChangedItemId === item.id;
+    const pending = !state.isReplay && failed.get(item.id);
     const cardCls = [
       'ws-item-card',
       state.isReplay ? 'is-replay-readonly' : '',
@@ -375,7 +385,7 @@
         ${inputHtml}
         <div class="ws-item-footer">
           <span class="ws-save-state" id="saveState_${escapeHtml(item.id)}" style="font-size:12px; color:var(--text-muted);">
-            ${state.isReplay ? (saved ? '当时已记录' : '当时未填写') : (state.isDemo ? '演示模式（不入库）' : (saved ? `已保存（v${saved.version}）` : '待填写'))}
+            ${state.isReplay ? (saved ? '当时已记录' : '当时未填写') : (state.isDemo ? '演示模式（不入库）' : (pending?.reason === 'conflict' ? '另一页面改过这题，请核对后重选或编辑' : pending?.reason === 'retry' ? '暂未保存，稍后再试' : saved ? '已保存' : '待填写'))}
           </span>
           ${itemHint ? `
             <button type="button" class="btn btn-outline btn-sm"
@@ -558,7 +568,89 @@
     }
   }
 
-  async function saveItemAnswer(activityId, itemId, answerObj) {
+  // Serialize writes per question so rapid edits always use the latest version.
+  const saving = new Map(), failed = new Map();
+  function showActionHint(id, message) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = message;
+    el.hidden = !message;
+  }
+
+  function acceptSubmitted(attempt, answers = []) {
+    if (attempt?.status !== 'submitted') return false;
+    if (state.attempt?.status !== 'submitted') {
+      state.attempt = attempt;
+      const snap = attempt.submittedSnapshot?.items;
+      state.answersByItem = Object.fromEntries((Array.isArray(snap) ? snap : answers).map(a => [a.itemId, a]));
+      failed.clear();
+      for (const timer of Object.values(state.saveTimers)) clearTimeout(timer);
+      state.saveTimers = {};
+      for (const act of state.template?.config?.activities || []) {
+        const sec = document.getElementById('actCard_' + act.id)?.querySelector('.ws-items-section');
+        if (sec) sec.innerHTML = act.items.map(item => renderItemBlock(act, item)).join('');
+      }
+      setSyncPill('ok', '已交卷');
+      renderStatusBanner();
+      renderStepNav();
+    }
+    showActionHint('wsSubmitFeedback', '已交卷，不用再交。');
+    showActionHint('wsNextFeedback', '');
+    return true;
+  }
+
+  async function confirmSubmitted() {
+    if (state.attempt?.status === 'submitted') return true;
+    try {
+      const { json } = await apiFetch('/api/classroom/attempt/state', { signal: AbortSignal.timeout(4500) });
+      return json.success && acceptSubmitted(json.data?.attempt, json.data?.answers || []);
+    } catch (_) { return false; }
+  }
+
+  function sameAnswer(a, b) {
+    const normalize = v => Array.isArray(v) ? v.map(normalize) :
+      v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, normalize(v[k])])) : v;
+    return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+  }
+  let submitting = false;
+  function saveItemAnswer(activityId, itemId, answerObj) {
+    if (state.attempt?.status === 'submitted' || state.isReplay) return;
+    const job = (saving.get(itemId) || Promise.resolve()).then(async () => {
+      if (state.attempt?.status === 'submitted') return;
+      const outcome = await persistAnswer(activityId, itemId, answerObj);
+      if (outcome === true || state.isDemo || state.attempt?.status === 'submitted') failed.delete(itemId);
+      else failed.set(itemId, { activityId, answerObj, reason: outcome });
+    });
+    saving.set(itemId, job);
+    job.finally(()=>{if(saving.get(itemId)===job)saving.delete(itemId);});
+    return job;
+  }
+  async function flushAnswers(feedbackId) {
+    for(const [id,timer] of Object.entries(state.saveTimers)){
+      clearTimeout(timer);
+      delete state.saveTimers[id];
+      const node=Array.from(document.querySelectorAll('[data-ws-input="short-text"],[data-ws-table-input]')).find(el=>el.dataset.itemId===id);
+      if(node)saveItemAnswer(node.dataset.activityId,id,node.matches('[data-ws-table-input]')?{cells:collectTableCells(id)}:{value:node.value});
+    }
+    while(saving.size)await Promise.all([...saving.values()]);
+    if (state.attempt?.status === 'submitted') return false;
+    if (!failed.size) return true;
+    if ([...failed.values()].some(x => x.reason === 'submitted') && await confirmSubmitted()) return false;
+    // Retry temporary failures once using the actual last answer, not just the input currently in view.
+    for (const [id, entry] of failed) {
+      if (entry.reason === 'retry') saveItemAnswer(entry.activityId, id, entry.answerObj);
+    }
+    while (saving.size) await Promise.all([...saving.values()]);
+    if (state.attempt?.status === 'submitted') return false;
+    if (!failed.size) return true;
+    if (await confirmSubmitted()) return false;
+    const reasons = [...failed.values()].map(x => x.reason);
+    showActionHint(feedbackId, reasons.includes('closed') ? '老师已结束本次学习单。' :
+      reasons.includes('conflict') ? '有题目在另一个页面改过，请核对题目旁的提示后再试。' :
+      '答案还在这个页面。请别关页面，稍后再点一次。');
+    return false;
+  }
+  async function persistAnswer(activityId, itemId, answerObj) {
     const saveEl = document.getElementById(`saveState_${itemId}`);
     const payloadAnswer = (answerObj && typeof answerObj === 'object') ? answerObj : { value: String(answerObj ?? '') };
 
@@ -589,29 +681,40 @@
           answer: payloadAnswer,
           baseVersion,
           seq: ++state.seqCounter
-        })
+        }),
+        signal: AbortSignal.timeout(4500)
       });
 
+      if (state.attempt?.status === 'submitted') return true;
       if (json.success && json.data?.answer) {
         state.answersByItem[itemId] = json.data.answer;
-        if (saveEl) saveEl.textContent = `已保存（v${json.data.answer.version}）`;
+        if (saveEl) saveEl.textContent = '已保存';
         setSyncPill('ok', '已同步');
         renderStepNav();
+        return true;
       } else if (status === 409 && json.data?.latestAnswer) {
         state.answersByItem[itemId] = json.data.latestAnswer;
-        if (saveEl) saveEl.textContent = `已更新到最新版本（v${json.data.latestAnswer.version}）`;
         renderStepNav();
-      } else if (status === 403) {
-        if (saveEl) saveEl.textContent = json.message || '本批次已结束';
+        if (sameAnswer(json.data.latestAnswer.answer, payloadAnswer)) {
+          if (saveEl) saveEl.textContent = '已保存';
+          return true;
+        }
+        if (saveEl) saveEl.textContent = '另一页面改过这题，请核对后重选或编辑';
+        return 'conflict';
+      } else if (json.code === 'ALREADY_SUBMITTED') {
+        return 'submitted';
+      } else if (json.code === 'BATCH_ENDED') {
+        if (saveEl) saveEl.textContent = '老师已结束学习单';
+        return 'closed';
       }
-    } catch (e) {
-      if (saveEl) saveEl.textContent = '离线暂存，联网后自动重试';
-      setSyncPill('pending', '网络暂断，等待恢复');
-    }
+    } catch (_) {}
+    if (state.attempt?.status === 'submitted') return true;
+    if (saveEl) saveEl.textContent = '暂未保存，稍后再试';
+    return 'retry';
   }
 
   function collectTableCells(itemId) {
-    const existingCells = { ...(state.answersByItem[itemId]?.answer?.cells || {}) };
+    const existingCells = { ...(failed.get(itemId)?.answerObj?.cells || state.answersByItem[itemId]?.answer?.cells || {}) };
     document.querySelectorAll(`[data-ws-table-input][data-item-id="${itemId}"]`).forEach((inp) => {
       existingCells[inp.dataset.cellKey] = inp.value;
     });
@@ -624,22 +727,8 @@
     if (unlocked >= acts.length) return;
 
     const currentAct = acts[unlocked - 1];
-    // Flush any pending input values on current activity first
-    const cardEl = document.getElementById(`actCard_${currentAct.id}`);
-    if (cardEl) {
-      cardEl.querySelectorAll('[data-ws-input="short-text"]').forEach((ta) => {
-        const itemId = ta.dataset.itemId;
-        clearTimeout(state.saveTimers[itemId]);
-        const prevVal = state.answersByItem[itemId]?.answer?.value ?? '';
-        if (ta.value !== prevVal) {
-          state.answersByItem[itemId] = {
-            ...(state.answersByItem[itemId] || { version: 0 }),
-            answer: { value: ta.value }
-          };
-          saveItemAnswer(currentAct.id, itemId, ta.value);
-        }
-      });
-    }
+    showActionHint('wsNextFeedback', '');
+    if(!await flushAnswers('wsNextFeedback'))return;
 
     // Validate required items are filled (not checking right/wrong)
     let firstMissingId = '';
@@ -692,7 +781,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch (e) {
-      alert('网络波动，请重试点击进入下一步');
+      showActionHint('wsNextFeedback', '暂时没能进入下一步，请再点一次。');
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -725,27 +814,33 @@
   }
 
   async function submitWorksheet() {
-    if (state.isDemo) return;
+    if (state.isDemo || submitting || state.attempt?.status==='submitted') return;
+    submitting=true;
+    const area=document.getElementById('wsActivitiesContainer');
+    if(area)area.inert=true;
     const btn = document.getElementById('btnSubmitWorksheet');
     if (btn) btn.disabled = true;
-    await flushEvents(false);
-
+    showActionHint('wsSubmitFeedback', '正在交卷，请稍等…');
     try {
+      if (!await flushAnswers('wsSubmitFeedback')) return;
+      await flushEvents(false);
       const { json } = await apiFetch('/api/classroom/submit', {
         method: 'POST',
-        body: JSON.stringify({ seq: ++state.seqCounter })
+        body: JSON.stringify({ seq: ++state.seqCounter }),
+        signal: AbortSignal.timeout(6500)
       });
-      if (json.success && json.data?.attempt) {
-        state.attempt = json.data.attempt;
-        renderStatusBanner();
-        renderStepNav();
-      } else {
-        alert(json.message || '提交失败，请重试');
-        if (btn) btn.disabled = false;
+      if (json.success && acceptSubmitted(json.data?.attempt)) return;
+      if (await confirmSubmitted()) return;
+      showActionHint('wsSubmitFeedback', json.code === 'BATCH_ENDED' ?
+        '老师已结束本次学习单。' : '还没确认交卷，请别关页面，稍后再点一次。');
+    } catch (_) {
+      if (!await confirmSubmitted()) {
+        showActionHint('wsSubmitFeedback', '还没确认交卷，请别关页面，稍后再点一次。');
       }
-    } catch (e) {
-      alert('网络异常，提交未确认，请稍后重试。');
-      if (btn) btn.disabled = false;
+    } finally {
+      submitting=false;
+      if(area)area.inert=false;
+      if(btn)btn.disabled=state.attempt?.status==='submitted'||state.batch?.status!=='active';
     }
   }
 
@@ -944,11 +1039,21 @@
           const itemId = btn.dataset.itemId;
           const key = btn.dataset.cellKey;
           const val = btn.dataset.value;
-          btn.closest('.ws-cell-choice-group')?.querySelectorAll('.ws-cell-choice-btn').forEach((b) => {
-            b.classList.toggle('is-selected', b === btn);
-          });
+          const group = btn.closest('.ws-cell-choice-group');
+          let nextVal = val;
+          if (btn.dataset.multi === '1') {
+            btn.classList.toggle('is-selected');
+            nextVal = Array.from(group?.querySelectorAll('.ws-cell-choice-btn.is-selected') || [])
+              .map((b) => b.dataset.value)
+              .filter(Boolean)
+              .join('、');
+          } else {
+            group?.querySelectorAll('.ws-cell-choice-btn').forEach((b) => {
+              b.classList.toggle('is-selected', b === btn);
+            });
+          }
           const cells = collectTableCells(itemId);
-          cells[key] = val;
+          cells[key] = nextVal;
           state.answersByItem[itemId] = {
             ...(state.answersByItem[itemId] || { version: 0 }),
             answer: { cells }
@@ -1067,6 +1172,7 @@
         const { json } = await apiFetch(`/api/classroom/attempt/state${qs}`);
         if (json.success && json.data?.batch) {
           applyBatchState(json.data.batch, json.data.template || null);
+          acceptSubmitted(json.data.attempt, json.data.answers || []);
         }
       } catch (e) {}
     }

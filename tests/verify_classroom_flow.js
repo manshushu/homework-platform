@@ -80,6 +80,7 @@ function connectTeacherSse(cookie) {
 
 async function uploadLessonFiles(teacherCookie, docxPath, htmlPath) {
   const fd = new FormData();
+  fd.append('duplicateAction', 'create_new');
   fd.append('docx', new Blob([fs.readFileSync(docxPath)]), path.basename(docxPath));
   fd.append('html', new Blob([fs.readFileSync(htmlPath)], { type: 'text/html' }), path.basename(htmlPath));
   const res = await fetch(`${BASE_URL}/api/classroom/templates/from-files`, {

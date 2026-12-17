@@ -120,6 +120,7 @@
           <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;" id="wsNextHint">
             请先完成当前活动中的所有记录题，再点击右侧按钮进入下一个活动。
           </div>
+          <div id="wsNextFeedback" role="status" hidden style="margin-top:4px;font-size:13px;color:var(--text-muted)"></div>
         </div>
         <button type="button" class="btn btn-primary" id="btnUnlockNext">完成本活动，进入下一步</button>
       </section>
@@ -130,12 +131,13 @@
           <div id="wsSubmitSummary" style="font-size: 13px; color: var(--text-muted); margin-top: 3px;">
             全部活动已完成，点击右侧「交学习单」形成本节课记录。
           </div>
+          <div id="wsSubmitFeedback" role="status" hidden style="margin-top:4px;font-size:13px;color:var(--text-muted)"></div>
         </div>
         <button type="button" class="btn btn-primary" id="btnSubmitWorksheet">交学习单</button>
       </section>
     </div>
   </main>
 
-  <script src="/js/worksheet.js"></script>
+  <script src="/js/worksheet.js?v=20261216-submit1"></script>
 </body>
 </html>
