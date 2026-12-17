@@ -1,0 +1,277 @@
+{
+  "id": "g7_l13_mel",
+  "version": "1.0.0",
+  "lessonCode": "G7-L13",
+  "title": "第13课 基于梅尔频谱的语音识别（一）",
+  "subtitle": "七年级人工智能 · 第二单元 智能语音技术",
+  "moduleType": "iframe_app",
+  "appUpdatedAt": 1795739328560,
+  "coreQuestion": "计算机已经存下了声音的波形数字，为什么还听不懂我们在说什么，它需要把声音换成什么样子才能识别？",
+  "activities": [
+    {
+      "id": "act_1",
+      "order": 1,
+      "title": "活动一：直接比较波形，能认出是不是同一个词吗？",
+      "question": "打开学生网页“1 波形对比”，分别播放并比较样本A（往左走-轻声慢速）和样本B（往左走-大声快速）。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=1&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_1_tbl_1",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "观察项目",
+            "样本A（轻声、慢速）",
+            "样本B（大声、快速）"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "听起来是同一个词吗？（圈选）",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "是",
+                  "不是"
+                ]
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "是",
+                  "不是"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "声音时长（秒）",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "约 0.91 秒",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "约        秒",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "波形最大高度（看网页数值）",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "约 0.21",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "约",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_2",
+          "type": "short_text",
+          "label": "判断（单选）：如果计算机只靠直接比较两张波形图的高低和长短，能稳定认出同一个词吗？（    ）A. 能，只要是同一个词波形就完全一样    B. 不能，音量或语速一变波形就变了    C. 只能认出大声的词",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_2",
+      "order": 2,
+      "title": "活动二：把声音按频率高低拆开，能看到什么？",
+      "question": "打开学生网页“2 看懂频谱”，依次点击并播放纯低音、纯高音、高低混合音，观察右侧图中的亮带位置。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=2&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_2_tbl_1",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "测试声音",
+            "频谱图上亮带出现在哪里？（圈选）"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "纯低音（300 Hz）",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "靠下方（低频）",
+                  "靠上方（高频）",
+                  "上下都有"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "纯高音（1800 Hz）",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "靠下方（低频）",
+                  "靠上方（高频）",
+                  "上下都有"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "高低混合音（300 + 1800 Hz）",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "靠下方（低频）",
+                  "靠上方（高频）",
+                  "上下都有"
+                ]
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_2",
+          "type": "short_text",
+          "label": "结论：把时间、________和强弱画在一张图上，就得到了声音的________。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_3",
+      "order": 3,
+      "title": "活动三：人耳听所有频率的灵敏度一样吗？",
+      "question": "打开学生网页“3 梅尔刻度”，分别试听第一组（200 Hz 与 400 Hz）和第二组（4000 Hz 与 4200 Hz），再对比左右两张频谱图。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=3&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_3_1",
+          "type": "short_text",
+          "label": "1. 试听判断（单选）：两组都相差 200 Hz，哪一组听起来音高变化更明显？（    ）A. 第一组（低频区 200→400 Hz）    B. 第二组（高频区 4000→4200 Hz）    C. 两组听起来完全一样",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_2",
+          "type": "short_text",
+          "label": "2. 看图比较（单选）：梅尔频谱图把人耳更敏感的________部分拉宽，把不敏感的________部分压窄，这样既保留了字音特征，又减少了多余数据。（    ）A. 高频，低频        B. 低频，高频        C. 音量，时间",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_4",
+      "order": 4,
+      "title": "活动四：用梅尔频谱看图识词",
+      "question": "打开学生网页“4 看图识词”，仔细对比参考1、2（往左走）和参考3（向右走），判断神秘样本 X 是哪个词，再听老师播放揭晓。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=4&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_4_1",
+          "type": "short_text",
+          "label": "1. 你的判断（单选）：神秘样本 X 最可能是（    ）A. 往左走        B. 向右走        C. 无法从图中看出任何区别",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_4_2",
+          "type": "short_text",
+          "label": "2. 我的依据（看图中亮色块出现的位置或走势，写一句）：________________________________________",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_4_3",
+          "type": "short_text",
+          "label": "3. 留给下节课的问题：如果把说话环境换到嘈杂的走廊里，或者每个词只给一两张梅尔频谱图，计算机还能认准吗？________（能 / 不一定）",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    }
+  ]
+}

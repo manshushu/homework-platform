@@ -1,0 +1,326 @@
+{
+  "id": "g7_l04_apply",
+  "version": "1.0.0",
+  "lessonCode": "G7-L04",
+  "title": "第4课 AI慧眼——从人工设计到模型学习",
+  "subtitle": "七年级人工智能 · 第一单元 图像识别与模型训练",
+  "moduleType": "iframe_app",
+  "appUpdatedAt": 1795739328551,
+  "coreQuestion": "",
+  "activities": [
+    {
+      "id": "act_1",
+      "order": 1,
+      "title": "A1  体验模型学习特征",
+      "question": "",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=1&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_1_1",
+          "type": "short_text",
+          "label": "1. 测试T1—T4。2. 导入NZ01—NZ08、AB01—AB08完成一次快速训练，再测试同一组T1—T4。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_2",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "图片",
+            "识别结果",
+            "置信度"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "T1",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____ / □高□中□低",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "T2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____ / □高□中□低",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "T3",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____ / □高□中□低",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "T4",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____ / □高□中□低",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "圈出差异",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "差异最明显的是____，证据：____________________________________",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "新的问题",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "模型为什么能够利用比单一红色占比更丰富的特征？我的猜想：________",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_2",
+      "order": 2,
+      "title": "A2  探究局部扫描与数值计算",
+      "question": "将图像局部和轮廓卡进行计算，按对应位置相乘后求和；保留乘加过程。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=2&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_2_tbl_1",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "图像局部",
+            "0  0  1 0  1  1 0  0  1"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "C1轮廓卡",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "-1  0  1 -1  0  1 -1  0  1",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "我的乘加过程",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____________________________________________________________",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_3",
+      "order": 3,
+      "title": "A3  探究不同特征提取卡的效果",
+      "question": "只改变特征提取卡，图像保持不变。依次选择C1轮廓、C2模糊、C3浮雕，记录最明显的变化和支持判断的区域。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=3&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_3_tbl_1",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "特征提取卡",
+            "最明显的变化",
+            "支持判断的图像区域",
+            "它更关注或保留什么"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "C1 轮廓",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "C2 模糊",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "C3 浮雕",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        }
+      ]
+    }
+  ]
+}

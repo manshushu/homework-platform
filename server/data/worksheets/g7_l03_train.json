@@ -1,0 +1,751 @@
+{
+  "id": "g7_l03_train",
+  "version": "1.0.0",
+  "lessonCode": "G7-L03",
+  "title": "第3课 寻找识别线索——把颜色变成特征值",
+  "subtitle": "七年级人工智能 · 第一单元 图像识别与模型训练",
+  "moduleType": "iframe_app",
+  "appUpdatedAt": 1795739328548,
+  "coreQuestion": "",
+  "activities": [
+    {
+      "id": "act_1",
+      "order": 1,
+      "title": "活动1",
+      "question": "依次打开 A1、A2、B1、B2，只记录工具计算的红色像素占比。规则输出一栏先留空。  完成后打勾 □",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=1&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_1_tbl_1",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "样本",
+            "已知类别",
+            "红色像素占比",
+            "规则输出（活动二填写）",
+            "我的观察"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "A1",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "哪吒",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "A2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "哪吒",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "B1",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "敖丙",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "B2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "敖丙",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_2",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "哪吒样本",
+            "红色占比范围：　　　% ～　　　%",
+            "敖丙样本",
+            "红色占比范围：　　　% ～　　　%"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "数值证据",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "两类样本的数值  □有明显间隔　□部分重叠　□几乎重叠。我的依据：",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_3",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "活动二　选择阈值，写成可执行规则",
+            "列2"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "规则编号",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "R-",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "使用的特征",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "整张图中的红色像素占比",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "我的阈值",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "t＝　　　　%　　选择依据：",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "分类规则",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "如果红色像素占比 ≥ t，判断为“哪吒”；否则判断为“敖丙”。选定阈值后，返回活动一填写规则输出。",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_4",
+          "type": "short_text",
+          "label": "本环节结论：机器执行的不是“看起来红”，而是一个明确的数值条件。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_5",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "活动三　先调整一次，再用未见过的图像检验",
+            "列2",
+            "列3"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "设计样本 A1—B2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "调整样本 V1—V2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "最终检验 X1—X3",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "用于选择初始阈值",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "只允许根据它们修改一次阈值",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "始终不参与规则设计和修改",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_6",
+          "type": "short_text",
+          "label": "A. 调整样本：先预测，再测量；如有失败，只允许修改一次阈值。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_7",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "编号",
+            "变化条件",
+            "红色占比",
+            "规则输出",
+            "是否成功",
+            "证据或问题"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "V1",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□是　□否",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "V2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□是　□否",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_8",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "失败证据",
+            "样本编号　　　　；出现的问题："
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "只改一个量",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "原阈值　　　% → 新阈值　　　%　　□没有修改",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "再次运行",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "修改后：□解决　□部分解决　□没有解决",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "科学边界",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "修改不一定能解决问题；不能为了迎合最终测试图继续调整。",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_9",
+          "type": "short_text",
+          "label": "B. 最终检验：保持特征定义和最终阈值不变，依次测试 X1—X3。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_10",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "编号",
+            "变化条件",
+            "红色占比",
+            "规则输出",
+            "是否成功",
+            "证据或问题"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "X1",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□是　□否",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "X2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□是　□否",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "X3",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "%",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□是　□否",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "请输入...",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_11",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "把证据带入第四课",
+            "列2"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "人工规则",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "编号 R-　　　；特征：红色像素占比；最终阈值：　　　%",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "一个失败样本",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "编号　　　；变化条件：　　　　　　；红色占比：　　　%",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "能够说明",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "在本次样本和统一计算条件下，这条规则　　　　　　　　　　　　　　　　　。",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "不能说明",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□这条规则适合所有图像　□人工方法一定比模型差　□模型一定不会出错",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_12",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "自我检查",
+            "列2",
+            "列3",
+            "列4"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "□ 记录了真实数值",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□ 阈值有数据依据",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□ 最终检验前不再改规则",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "□ 结论没有超出证据",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,677 @@
+{
+  "id": "g7_l12_sound",
+  "version": "1.0.0",
+  "lessonCode": "G7-L12",
+  "title": "第12课 计算机听到的声音",
+  "subtitle": "七年级人工智能 · 第二单元 智能语音技术",
+  "moduleType": "iframe_app",
+  "appUpdatedAt": 1795739328558,
+  "coreQuestion": "声音消失后，手机留下了什么，才能再次播放？",
+  "activities": [
+    {
+      "id": "act_1",
+      "order": 1,
+      "title": "活动一  用数字留下波形",
+      "question": "简化波形：左图4点，右图16点；灰线为原波形，深色线为按记录画回。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=1&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_1_1",
+          "type": "short_text",
+          "label": "问题：同一段波形，记录点的多少会影响什么？",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_2",
+          "type": "short_text",
+          "label": "1. 打开网页“1 记录波形”，比较4点与16点。2. 把左图改为8点，再比较。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_tbl_3",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "记录数量",
+            "还原折线偏离原曲线（圈选）"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "4点",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "较多",
+                  "较少"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "16点",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "较多",
+                  "较少"
+                ]
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_1_4",
+          "type": "short_text",
+          "label": "结论（单选）：同样长的片段，增加记录点数，记录的数据通常会（    ）。A. 更多    B. 更少    C. 与记录点数无关",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_2",
+      "order": 2,
+      "title": "活动二  把高度写成0和1",
+      "question": "简化波形：用编号读回高度，再与原波形比较。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=2&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_2_1",
+          "type": "short_text",
+          "label": "问题：怎样用0和1记录8个高度，再按编号读回来？",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_2",
+          "type": "short_text",
+          "label": "1. 打开“2 写成0和1”，按最近刻度分档。2. 补全第7、8点的高度与编号，点“按编号还原”。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_tbl_3",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "高度刻度",
+            "−1",
+            "−0.5",
+            "0",
+            "0.5"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "二进制编号",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "00",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "01",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "10",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "11",
+                "placeholder": "",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_tbl_4",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "点",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "原始高度",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0.66",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0.83",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0.37",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "−0.37",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "−0.83",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "−0.66",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0",
+                "placeholder": "",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "分档高度",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0.5",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0.5",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "0.5",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "−0.5",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "−1",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____",
+                "options": []
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "编号",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "10",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "11",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "11",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "11",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "01",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "00",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____",
+                "options": []
+              },
+              {
+                "type": "input",
+                "text": "",
+                "placeholder": "____",
+                "options": []
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_5",
+          "type": "short_text",
+          "label": "结论（单选）：读回这些0和1时，还需要知道什么？（    ）A. 每个编号怎样对应高度    B. 波形的颜色    C. 播放音量",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_6",
+          "type": "short_text",
+          "label": "读回声音：观察保存→重新读取→播放。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_2_7",
+          "type": "short_text",
+          "label": "文件留下的是（圈选）：波形图片 / 按顺序的数字和读取规则。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    },
+    {
+      "id": "act_3",
+      "order": 3,
+      "title": "活动三  给6秒广播瘦身",
+      "question": "我预测能完成任务的方案（圈选）：A / B / C / D / 自定",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=3&embed=1",
+      "iframeHeight": 560,
+      "hint": "",
+      "items": [
+        {
+          "id": "item_3_1",
+          "type": "short_text",
+          "label": "问题：文件小于50000字节，时间和地点还能听清吗？",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_2",
+          "type": "short_text",
+          "label": "1. 文件太大了，怎样少记一点？先圈预测。2. 比较A、B、C、D，记录听辨结果。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_tbl_3",
+          "type": "table",
+          "label": "请直接在下方表格中填写或点选记录：",
+          "headers": [
+            "方案",
+            "每秒记录次数",
+            "每点位数",
+            "文件大小（字节）",
+            "听辨结果（圈选）"
+          ],
+          "rows": [
+            [
+              {
+                "type": "text",
+                "text": "A",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "16000",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "8",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "96016",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "听清",
+                  "没听清"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "B",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "8000",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "8",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "48016",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "听清",
+                  "没听清"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "C",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "2000",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "8",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "12016",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "听清",
+                  "没听清"
+                ]
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "D",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "8000",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "2",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "text",
+                "text": "12016",
+                "placeholder": "",
+                "options": []
+              },
+              {
+                "type": "choice",
+                "text": "",
+                "placeholder": "",
+                "options": [
+                  "听清",
+                  "没听清"
+                ]
+              }
+            ]
+          ],
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_4",
+          "type": "short_text",
+          "label": "比较时只改一个条件：A与B比每秒记录次数；B与D比每点位数。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_5",
+          "type": "short_text",
+          "label": "听完比较后，我推荐（圈选）：A / B / C / D / 自定",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_6",
+          "type": "short_text",
+          "label": "3. 全班先锁定一种方案，再听新广播。独立写下信息后核对。",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_7",
+          "type": "short_text",
+          "label": "锁定方案（圈选）：A / B / C / D / 自定",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_8",
+          "type": "short_text",
+          "label": "时间：________________________    地点：________________________",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_9",
+          "type": "short_text",
+          "label": "结论（单选）：怎样判断这次语音瘦身是否达到要求？（    ）",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_10",
+          "type": "short_text",
+          "label": "A. 只看文件是不是最小",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_11",
+          "type": "short_text",
+          "label": "B. 文件未超上限，并且新广播的时间、地点听对了",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        },
+        {
+          "id": "item_3_12",
+          "type": "short_text",
+          "label": "C. 只看波形是不是好看",
+          "placeholder": "请自己动手输入你的观察或回答...",
+          "options": [],
+          "correctValue": "",
+          "required": true,
+          "hint": ""
+        }
+      ]
+    }
+  ]
+}

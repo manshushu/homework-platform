@@ -1,0 +1,132 @@
+{
+  "id": "g7_l14_seg",
+  "version": "1.0.0",
+  "lessonCode": "G7-L14",
+  "title": "第14课 探秘语义分析分词算法",
+  "subtitle": "七年级人工智能 · 第二单元 智能语音技术",
+  "moduleType": "iframe_app",
+  "appUpdatedAt": 1764202200000,
+  "coreQuestion": "计算机拿到一串没有空格的中文文字，怎样把它拆成词，才能少闹笑话、读懂意思？",
+  "activities": [
+    {
+      "id": "act_1",
+      "order": 1,
+      "title": "活动一：歧义侦探——为什么字都认对了，机器还是听不懂？",
+      "question": "在上方互动网页中点击汉字之间的竖条，切分「乒乓球拍卖完了」，观察词块变化后再点击「对比两种常见切法」。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=1&embed=1",
+      "iframeHeight": 530,
+      "hint": "试着分别在「拍」字后面切一刀，以及在「球」字后面切一刀，看看两种意思有什么不同。",
+      "items": [
+        {
+          "id": "item_1_cut1",
+          "type": "short_text",
+          "label": "1-1. 用斜线 / 写出「乒乓球拍卖完了」的第一种断句（例如体育用品店的意思）：",
+          "placeholder": "用 / 隔开词语，自己动手输入...",
+          "required": true
+        },
+        {
+          "id": "item_1_cut2",
+          "type": "short_text",
+          "label": "1-2. 用斜线 / 写出「乒乓球拍卖完了」的第二种断句（例如拍卖会的意思）：",
+          "placeholder": "用 / 隔开词语，自己动手输入...",
+          "required": true
+        },
+        {
+          "id": "item_1_choice",
+          "type": "single_choice",
+          "label": "2. 判断（单选）：英文句子自带空格，中文句子连成一片。机器要理解中文，第一步必须先做（    ）",
+          "options": [
+            { "value": "A", "label": "A. 调大音量" },
+            { "value": "B", "label": "B. 切分词语（分词）" },
+            { "value": "C", "label": "C. 把汉字全部删掉" }
+          ],
+          "correctValue": "B",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "act_2",
+      "order": 2,
+      "title": "活动二：中文分词实验室——正向 vs 逆向最大匹配",
+      "question": "先在第一句「研究生命的起源」点「下一步」追踪「生」字被哪边抢走；再用右侧「同句左右大比拼」测完后两句，把正向、逆向的切分结果（用 / 隔开）填入表内并点选更准的方法。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=2&embed=1",
+      "iframeHeight": 700,
+      "hint": "「研究生命的起源」正向会先切出「研究生」，逆向从右往左会先切出「起源」「的」「生命」「研究」。观察单字灰块数量和语义是否合乎常理。",
+      "items": [
+        {
+          "id": "item_2_tbl",
+          "type": "table",
+          "label": "对比记录表（参考第一行示例，填入切分结果并点选更准的方法）：",
+          "headers": ["测试句子", "正向最大匹配结果（从左→右）", "逆向最大匹配结果（从右→左）", "哪种切得更准？"],
+          "rows": [
+            [
+              { "type": "text", "text": "研究生命的起源" },
+              { "type": "text", "text": "研究生 / 命 / 的 / 起源" },
+              { "type": "input", "placeholder": "用 / 隔开切分结果..." },
+              { "type": "choice", "options": ["正向", "逆向", "都对"] }
+            ],
+            [
+              { "type": "text", "text": "南京市长江大桥" },
+              { "type": "input", "placeholder": "用 / 隔开切分结果..." },
+              { "type": "input", "placeholder": "用 / 隔开切分结果..." },
+              { "type": "choice", "options": ["正向", "逆向", "都对"] }
+            ],
+            [
+              { "type": "text", "text": "花生长在地里" },
+              { "type": "input", "placeholder": "用 / 隔开切分结果..." },
+              { "type": "input", "placeholder": "用 / 隔开切分结果..." },
+              { "type": "choice", "options": ["正向", "逆向", "都错"] }
+            ]
+          ],
+          "required": true
+        },
+        {
+          "id": "item_2_conclusion",
+          "type": "single_choice",
+          "label": "结论思考（单选）：正向和逆向最大匹配都只看词典长度、不看上下文意思。如果词典里同时有「研究生」和「生命」，它们抢同一个「生」字时（    ）",
+          "options": [
+            { "value": "A", "label": "A. 两种方向必定全切对" },
+            { "value": "B", "label": "B. 至少有一个方向容易切错，需要结合词频或上下文" },
+            { "value": "C", "label": "C. 删掉所有词典就能解决" }
+          ],
+          "correctValue": "B",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "act_3",
+      "order": 3,
+      "title": "活动三：Token 体验角——大模型怎么应对新词？",
+      "question": "在上方选择「AI今天真给力」，拖动滑块从第 0 轮到第 4 轮，观察彩色块是如何一步步合并的。",
+      "iframeFile": "app.html",
+      "iframeQuery": "?activity=3&embed=1",
+      "iframeHeight": 450,
+      "hint": "把滑块拉到最左边看第 0 轮的字符总数，再拉到最右边第 4 轮数一数最终剩下几个 Token。",
+      "items": [
+        {
+          "id": "item_3_count",
+          "type": "short_text",
+          "label": "1. 填写观察：「AI今天真给力」在第 0 轮共拆成几个字符？第 4 轮合并后只剩几个词元（Token）？",
+          "placeholder": "例如：第0轮拆成 X 个字符，合并后剩 Y 个词元",
+          "required": true
+        },
+        {
+          "id": "item_3_choice",
+          "type": "single_choice",
+          "label": "2. 规律总结（单选）：大模型生成 Token（词元）时，是把什么样的相邻字符一步步合并在一起？（    ）",
+          "options": [
+            { "value": "A", "label": "A. 随机挑选两个字合并" },
+            { "value": "B", "label": "B. 经常一起出现的高频字符组合" },
+            { "value": "C", "label": "C. 笔画最多的字" }
+          ],
+          "correctValue": "B",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

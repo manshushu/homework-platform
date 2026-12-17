@@ -17,7 +17,6 @@ public/_backup_*/
 storage/references/
 storage/worksheets/
 storage_exp/
-server/data/worksheets/
 
 _deploy_backups/
 storage/*.sqlite*
