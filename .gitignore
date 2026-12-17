@@ -21,3 +21,4 @@ server/data/worksheets/
 
 _deploy_backups/
 storage/*.sqlite*
+scratch/
