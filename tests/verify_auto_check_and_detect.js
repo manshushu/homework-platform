@@ -140,8 +140,9 @@ async function run() {
     });
     assert.strictEqual(resGrade7.detail?.matchMethod, 'none', `Grade 7 worksheet should not match Grade 6 preset, matched: ${resGrade7.detail?.matchedPresetName}`);
     assert.strictEqual(resGrade7.detail?.matchedPresetName, '', 'matchedPresetName should be empty for unmatched Grade 7/8 file');
-    assert.strictEqual(resGrade7.status, 'passed', `Unmatched Grade 7/8 non-empty worksheet should pass generic check, got ${resGrade7.status}`);
-    console.log('✅ 4. 七八年级未入库学习单不误套六年级预设，已走通用检查并判合格');
+    assert.strictEqual(resGrade7.status, 'pending', `Unmatched Grade 7/8 worksheet should be held for teacher review, got ${resGrade7.status}`);
+    assert.strictEqual(resGrade7.detail?.reviewReason, 'lesson_not_identified');
+    console.log('✅ 4. 七八年级未入库学习单不误套六年级预设，无法识别课次，转教师复核');
 
     // 4. Empty docx should still fail with needs_revision
     const emptyDocx = path.join(tmpDir, '09_赵六.docx');
@@ -153,8 +154,8 @@ async function run() {
       allPresets,
       autoMatchPreset: true
     });
-    assert.strictEqual(resEmpty.status, 'needs_revision', `Empty docx should return needs_revision, got ${resEmpty.status}`);
-    console.log('✅ 5. 空白文档仍能正常识别为待修改 (needs_revision)');
+    assert.strictEqual(resEmpty.status, 'pending', `Unidentified empty docx should be held for review, got ${resEmpty.status}`);
+    console.log('✅ 5. 无法识别课次的空白文档同样转教师复核 (pending)');
 
     // 5. Verify 4-tier score mapping, AI JSON consistency enforcement, prompt rules, and hidden student score
     assert.strictEqual(homeworkChecker.scoreToCheckStatus(100), 'excellent');
