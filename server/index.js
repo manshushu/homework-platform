@@ -85,6 +85,8 @@ app.use('/classroom-apps', express.static(db.worksheetsDir, {
 }));
 
 // API routes
+if (process.env.HOMEWORK_PREVIEW==='1') app.get('/api/assignment-preview-info',(req,res)=>res.json({preview:true}));
+app.use('/api/assignments', require('./routes/assignments').router);
 app.use('/api', require('./routes/api'));
 app.use('/api/classroom', require('./routes/classroom'));
 
@@ -104,7 +106,7 @@ app.use((err, req, res, next) => {
 });
 
 // Start listening
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, process.env.HOST || '0.0.0.0', () => {
   const ipList = getLocalIpAddresses();
   console.log('================================================================');
   console.log('            课堂作业收发平台 (服务已启动)                       ');

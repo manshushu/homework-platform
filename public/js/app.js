@@ -45,6 +45,10 @@ function getOrCreateDeviceId() {
 let classList = [];
 let cachedMaterials = [];
 let currentStudentPassed = false;
+let currentStatusIdentity = "";
+let currentStatusResult = "";
+let statusRequest = null;
+let rosterRequestSeq = 0;
 let latestBroadcastData = null;
 let selectedFiles = [];
 let uploadPolicy = {
@@ -59,15 +63,84 @@ let uploadPolicy = {
   sendPetEntryOnPass: false
 };
 
+
+let currentAssignment = null;
+let requestedAssignment = false;
+let assignmentLoadSeq = 0;
+function assignmentWord(tag,text,className){
+  const item=document.createElement(tag);
+  item.textContent=text;
+  if(className)item.className=className;
+  return item;
+}
+function paintAssignment(){
+  const panel=document.getElementById('assignedTaskPanel');
+  if(!panel)return;
+  panel.hidden=!requestedAssignment;
+  if(!requestedAssignment)return;
+  panel.replaceChildren();
+  const name=document.getElementById('materialsCardTitle');
+  if(name)name.textContent='📥 老师发的资料';
+  if(currentAssignment){
+    panel.append(assignmentWord('strong',currentAssignment.title));
+    panel.append(assignmentWord('span',currentAssignment.className,'assignment-student-meta'));
+    if(currentAssignment.instructions)panel.append(assignmentWord('p',currentAssignment.instructions));
+  }else{
+    panel.append(assignmentWord('strong','这个资料链接已失效'));
+    panel.append(assignmentWord('p','请用老师发的最新任务入口。'));
+  }
+  const back=assignmentWord('a','返回普通资料','assignment-student-back');
+  back.href='/';
+  panel.append(back);
+  const list=document.getElementById('materialsList');
+  if(!list)return;
+  list.replaceChildren();
+  const fs=currentAssignment?.files||[];
+  for(const row of fs){
+    const expect='/api/assignments/student/'+String(currentAssignment.id)+'/files/'+String(row.id);
+    if(row.downloadUrl!==expect)continue;
+    const a=assignmentWord('a','下载','btn btn-outline btn-sm');a.href=expect;a.referrerPolicy='no-referrer';
+    const wrap=document.createElement('div');wrap.className='assignment-student-file';
+    const label=document.createElement('div');
+    label.append(assignmentWord('strong',row.name),assignmentWord('span',formatBytes(row.size),'assignment-student-meta'));
+    wrap.append(label,a);list.append(wrap);
+  }
+  if(list.childElementCount===0)list.append(assignmentWord('p',currentAssignment?'没有可下载的附件。':'没有可查看的任务附件。','empty-state'));
+}
+async function readAssignment(){
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  const ticket=fragment.get('task');
+  const id=new URL(location.href).searchParams.get('task');
+  if(ticket===null&&id===null){requestedAssignment=false;currentAssignment=null;return;}
+  requestedAssignment=true;
+  const seq=++assignmentLoadSeq;
+  try{
+    const response=ticket!==null
+      ?await fetch('/api/assignments/student/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:ticket})})
+      :await fetch('/api/assignments/student/'+encodeURIComponent(id),{cache:'no-store'});
+    const json=await response.json();
+    if(seq!==assignmentLoadSeq)return;
+    if(!response.ok||!json.success||!Number.isSafeInteger(json.data?.id)||!json.data.className)throw new Error('no assignment');
+    currentAssignment=json.data;
+    if(ticket!==null){const here=new URL(location.href);here.hash='';here.searchParams.set('task',String(currentAssignment.id));history.replaceState(null,'',here.pathname+here.search);}
+  }catch{
+    if(seq!==assignmentLoadSeq)return;
+    currentAssignment=null;
+  }
+  paintAssignment();
+}
+
 // Initialize app
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   localStorage.removeItem('last_student_name');
+  await readAssignment();
   loadUploadPolicy();
-  loadMaterials();
+  if (!requestedAssignment) loadMaterials();
   loadClasses();
   initFormEvents();
   loadBroadcastState();
   loadClassroomEntry();
+  startStudentStatusRefresh();
   setInterval(() => {
     loadBroadcastState();
     loadClassroomEntry();
@@ -129,7 +202,7 @@ function renderMaterialsList() {
               电子宠物入口.html
             </div>
             <div class="material-meta" style="color:#b45309;">
-              <span>作业已合格 · 可直接打开或下载到桌面</span>
+              <span>已开放 · 可直接打开或下载到桌面</span>
             </div>
           </div>
         </div>
@@ -213,6 +286,7 @@ async function initServerInfo() {
 
 // 2. Fetch and render materials list
 async function loadMaterials() {
+  if (requestedAssignment) { await readAssignment(); return; }
   const container = document.getElementById('materialsList');
   if (!container) return;
 
@@ -280,7 +354,7 @@ async function loadClasses() {
       const savedClass = localStorage.getItem('last_class_name');
       if (savedClass && classList.some(c => c.name === savedClass)) {
         classSelect.value = savedClass;
-        await updateStudentNoOptions(savedClass);
+        await updateStudentNoOptions(savedClass, {restore:true});
       }
     }
   } catch (err) {
@@ -289,10 +363,13 @@ async function loadClasses() {
 }
 
 // Update student number options based on selected class (strictly numbers only)
-async function updateStudentNoOptions(className) {
+async function updateStudentNoOptions(className, {restore=false} = {}) {
   const studentNoSelect = document.getElementById('studentNoSelect');
   if (!studentNoSelect) return;
 
+  const request = ++rosterRequestSeq;
+  studentNoSelect.innerHTML = '<option value="">-- 请选择学号 --</option>';
+  checkMySubmissionStatus();
   if (!className) {
     studentNoSelect.innerHTML = '<option value="">-- 请先选择班级 --</option>';
     checkMySubmissionStatus();
@@ -311,6 +388,7 @@ async function updateStudentNoOptions(className) {
     console.error('获取学号列表失败:', err);
   }
 
+  if (request !== rosterRequestSeq || document.getElementById("classSelect")?.value !== className) return;
   if (nos.length === 0) {
     const cls = classList.find(c => c.name === className);
     const maxNo = cls ? (cls.max_student_no || 45) : 45;
@@ -327,7 +405,7 @@ async function updateStudentNoOptions(className) {
   }
 
   const savedStudentNo = localStorage.getItem('last_student_no');
-  if (savedStudentNo && nos.includes(parseInt(savedStudentNo, 10))) {
+  if (restore && savedStudentNo && nos.includes(parseInt(savedStudentNo, 10))) {
     studentNoSelect.value = savedStudentNo;
   }
 
@@ -377,13 +455,32 @@ async function loadClassroomEntry() {
   }
 }
 
+function startStudentStatusRefresh() {
+  const refresh = () => { if (document.visibilityState !== 'hidden') checkMySubmissionStatus(); };
+  setInterval(refresh, 4000);
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('focus', refresh);
+  window.addEventListener('online', refresh);
+}
+
 async function checkMySubmissionStatus() {
   const className = document.getElementById('classSelect')?.value || '';
   const studentNo = document.getElementById('studentNoSelect')?.value || '';
   const statusBox = document.getElementById('myStatusBox');
   if (!statusBox) return;
 
-  if (!className || !studentNo) {
+  const identity = className && studentNo ? JSON.stringify([className,studentNo]) : "";
+  if (identity !== currentStatusIdentity) {
+    statusRequest?.controller.abort();
+    statusRequest = null;
+    currentStatusIdentity = identity;
+    currentStatusResult = "";
+    currentStudentPassed = false;
+    statusBox.style.display = "none";
+    statusBox.innerHTML = "";
+    renderMaterialsList();
+  }
+  if (!identity) {
     currentStudentPassed = false;
     renderMaterialsList();
     statusBox.style.display = 'none';
@@ -391,12 +488,21 @@ async function checkMySubmissionStatus() {
     return;
   }
 
+  if (statusRequest) return;
+  const req = {controller:new AbortController()};
+  statusRequest = req;
+  const timeout = setTimeout(() => req.controller.abort(), 6000);
   try {
-    const res = await fetch(`/api/submission-status?class_name=${encodeURIComponent(className)}&student_no=${encodeURIComponent(studentNo)}`);
+    const params = new URLSearchParams({class_name:className,student_no:studentNo});
+    const res = await fetch('/api/submission-status?' + params, {cache:'no-store',signal:req.controller.signal});
     const json = await res.json();
-    if (!json.success || !json.data) return;
-
+    if (statusRequest !== req || req.controller.signal.aborted || !json.success || !json.data) return;
+    if (document.getElementById('classSelect')?.value !== className || document.getElementById('studentNoSelect')?.value !== studentNo) return;
     const data = json.data;
+    const next = JSON.stringify(data);
+    if (next === currentStatusResult) return;
+    currentStatusResult = next;
+    if (typeof data.petEntryEnabled === 'boolean') uploadPolicy.sendPetEntryOnPass = data.petEntryEnabled;
     const padded = String(studentNo).padStart(2, '0');
     currentStudentPassed = Boolean(
       (data.submitted && ['passed', 'good', 'excellent'].includes(data.latestCheckStatus))
@@ -412,7 +518,11 @@ async function checkMySubmissionStatus() {
         ? data.files
         : [{ originalName: data.originalName, fileSize: data.fileSize, updatedAt: data.updatedAt }];
       const filesText = files
-        .map(f => `${escapeHtml(f.originalName)}（${formatBytes(f.fileSize)}）`)
+        .map(f => {
+          const labels={pending:'待批改',excellent:'优秀',good:'良好',passed:'合格',needs_revision:'待修改',rejected:'已打回'};
+          const tag=labels[f.checkStatus] || '';
+          return escapeHtml(f.originalName)+'（'+formatBytes(f.fileSize)+(tag ? ' · '+tag : '')+'）';
+        })
         .join('、');
 
       let boxClass = 'personal-status-box status-submitted';
@@ -458,6 +568,9 @@ async function checkMySubmissionStatus() {
         </div>
         ${badgeHtml}
       `;
+    } else if (data.classroomSubmitted) {
+      statusBox.className = 'personal-status-box status-submitted';
+      statusBox.innerHTML = '<strong>在线学习单已提交</strong><span>' + (data.classroomPassed ? '已通过' : '等待批改') + '</span>';
     } else {
       statusBox.className = 'personal-status-box status-unsubmitted';
       statusBox.innerHTML = `
@@ -469,7 +582,10 @@ async function checkMySubmissionStatus() {
       `;
     }
   } catch (err) {
-    console.error('查询提交状态失败:', err);
+    // Keep the last valid status for this student. Retry on the next poll.
+  } finally {
+    clearTimeout(timeout);
+    if (statusRequest === req) statusRequest = null;
   }
 }
 
@@ -565,6 +681,7 @@ function initFormEvents() {
       const cls = e.target.value;
       updateStudentNoOptions(cls);
       if (cls) localStorage.setItem('last_class_name', cls);
+      localStorage.removeItem('last_student_no');
     });
   }
 
@@ -813,10 +930,22 @@ function initFormEvents() {
         });
         const result = await res.json();
 
+        if (result.success && result.silent) {
+          selectedFiles = [];
+          fileInput.value = '';
+          renderSelectedFiles();
+          const notice = document.getElementById('submitNotice');
+          if (notice) notice.style.display = 'none';
+          return;
+        }
+
         if (result.success) {
           const padded = String(studentNo).padStart(2, '0');
           const fileSummary = (result.data && result.data.originalName) || selectedFiles.map(f => f.name).join('、');
-          const totalSize = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+          const saved = result.data?.files;
+          const totalSize = result.data?.fileSize ?? selectedFiles.reduce((sum, f) => sum + f.size, 0);
+          const historyName = saved?.length ? (saved.length > 1 ? fileSummary : saved[0].originalName)
+            : (selectedFiles.length > 1 ? selectedFiles[0].name + ' 等 ' + selectedFiles.length + ' 个文件' : selectedFiles[0].name);
           const checkStatus = result.data?.checkResult?.status || '';
           const noticeType = checkStatus === 'needs_revision' ? 'error' : 'success';
           const msg = `${escapeHtml(result.message)}（${escapeHtml(className)} ${padded}号 · ${escapeHtml(fileSummary)}）`;
@@ -826,7 +955,7 @@ function initFormEvents() {
           saveLocalHistory({
             className,
             studentNo: padded,
-            fileName: selectedFiles.length > 1 ? `${selectedFiles[0].name} 等 ${selectedFiles.length} 个文件` : selectedFiles[0].name,
+            fileName: historyName,
             fileSize: formatBytes(totalSize),
             time: new Date().toLocaleTimeString('zh-CN', { hour12: false })
           });

@@ -160,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCheckSettingsPanel();
   initPreviewModal();
   initSubmissionsManagement();
+  initCompactSubmissions();
   initStudentSummaryTab();
   initExportZipModal();
   initTeacherRealtimeSync();
@@ -655,11 +656,70 @@ function initSubmissionsManagement() {
   });
 }
 
+function gradingCourseMeta(x) {
+  const name = String(x.name || '');
+  const m = /^(六|七|八)年级[｜|\s]+(.*)$/.exec(name);
+  if (m) {
+    const number = +(m[2].match(/^第\s*(\d+)\s*课/)?.[1] || 0);
+    return { ...x, group: m[1], label: m[2], number,
+      ready: Boolean(String(x.prompt || '').trim() || x.reference_files?.length) };
+  }
+  return { ...x, group: /^[AB]\d{2}-/.test(name) ? '六' : '其他', label: name, number: 0, ready: true };
+}
+function currentGradingPreset() {
+  const n = Number(document.getElementById('gradingCourseSelect')?.value);
+  return Number.isSafeInteger(n) && n > 0 ? {id:n} : null;
+}
+function initInlineGradingCourse() {
+  const toggle = document.getElementById('gradingCourseToggle');
+  const panel = document.getElementById('gradingCourseInline');
+  const grade = document.getElementById('gradingCourseGrade');
+  const search = document.getElementById('gradingCourseSearch');
+  const select = document.getElementById('gradingCourseSelect');
+  const reset = document.getElementById('gradingCourseReset');
+  const cls = document.getElementById('filterClassSelect');
+  if (!toggle || !panel || !grade || !search || !select || !reset) return;
+  function sync() {
+    const option = select.selectedOptions[0];
+    toggle.textContent = select.value && option ? '批改课次：'+option.textContent : '批改课次：自动识别';
+    const compact = document.getElementById('compactCourse');
+    if (compact) compact.textContent = select.value && option ? option.textContent : '逐份自动识别';
+  }
+  function render(keep = true) {
+    const selected = keep ? select.value : "";
+    const q = search.value.toLocaleLowerCase().replace(/\s+/g,'');
+    const entries = cachedPresets.map(gradingCourseMeta).filter(p => p.group === grade.value &&
+       (p.label.toLocaleLowerCase().replace(/\s+/g,'').includes(q) || String(p.number) === q))
+       .sort((a,b)=>(a.number||99)-(b.number||99)||a.label.localeCompare(b.label,'zh-CN',{numeric:true}));
+    select.replaceChildren(new Option('逐份自动识别',''),...entries.map(p=>{
+      const opt=new Option(p.label + (p.ready?'':'（缺批改依据）'), String(p.id)); opt.disabled=!p.ready; return opt;
+    }));
+    select.value = entries.some(p=>p.ready && String(p.id)===selected) ? selected : '';
+    sync();
+  }
+  function resetFilters(){grade.value=/^[六七八]/.exec(cls?.value||'')?.[0]||'六';search.value='';render(false);}
+  cls?.addEventListener('change', resetFilters);
+  toggle.addEventListener('click',async()=>{
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    if (!panel.hidden && !cachedPresets.length) { await loadCheckSettingsPanel(); resetFilters(); }
+    else if (!panel.hidden) { if(!currentGradingPreset())resetFilters(); else render(); }
+  });
+  grade.addEventListener('change',()=>{search.value='';render(false);});
+  search.addEventListener('input',()=>render());
+  select.addEventListener('change',sync);
+  reset.addEventListener('click',()=>{render(false);panel.hidden=true;toggle.setAttribute('aria-expanded','false');});
+}
+function postFileGrade(url, preset, keepTeacherReview = false) {
+  return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({presetId:preset ? Number(preset.id) : null,keepTeacherReview})});
+}
+
 function initBatchRecheckButton() {
   const btnBatchRecheck = document.getElementById('btnBatchRecheck');
   if (!btnBatchRecheck) return;
 
   const defaultBtnHtml = btnBatchRecheck.innerHTML;
+  initInlineGradingCourse();
 
   btnBatchRecheck.addEventListener('click', async () => {
     if (batchRecheckRunning) {
@@ -675,34 +735,21 @@ function initBatchRecheckButton() {
       return;
     }
 
-    const teacherReviewed = allFiltered.filter(s => s.check_source === 'teacher');
-    const nonTeacher = allFiltered.filter(s => s.check_source !== 'teacher');
-    const targets = nonTeacher.length > 0 ? nonTeacher : teacherReviewed;
-
-    const chk = checkSettingsState?.checkConfig || {};
-    const activePreset = cachedPresets.find(p => Number(p.id) === Number(chk.activePresetId));
-    const presetLabel = activePreset
-      ? activePreset.name
-      : (chk.autoMatchPreset !== false
-        ? '自动识别作业课次（按文件名与内容匹配预设，未匹配项做通用检查）'
-        : '不使用预设（仅通用/自定义要求）');
-    const pool = getAiPoolSummaryLocal(chk);
-    const modeLabel = chk.aiEnabled
-      ? `AI + 本地规则（${pool.enabledChannels} 个渠道 / ${pool.totalKeys} 个 Key 轮询）`
-      : '仅本地规则（如需 AI 批改，请前往「系统设置 → AI 多渠道轮询」开启）';
-    const skipNote = (nonTeacher.length > 0 && teacherReviewed.length > 0)
-      ? `\n已自动跳过 ${teacherReviewed.length} 份教师人工复核过的作业。`
-      : (nonTeacher.length === 0
-        ? `\n注意：当前 ${teacherReviewed.length} 份均为教师人工复核过的作业，继续将覆盖原复核结果。`
-        : '');
-
-    const ok = confirm(
-      `确定立即对当前筛选出的 ${targets.length} 份作业执行批量批改吗？\n\n` +
-      `当前课次预设：${presetLabel}\n` +
-      `当前批改模式：${modeLabel}` +
-      skipNote
-    );
-    if (!ok) return;
+    const isFile = s => (s.record_type || 'file') !== 'classroom';
+    const fileMode = allFiltered.some(isFile);
+    const inScope = fileMode ? allFiltered.filter(isFile) : allFiltered;
+    const targets = inScope.filter(s => s.check_source !== 'teacher');
+    const teacherReviewedCount = inScope.length - targets.length;
+    if (!targets.length) {
+      alert('这批作业都已经人工评定，保留原评定，不做批量覆盖。');
+      return;
+    }
+    let pickedPreset = null;
+    if (fileMode) {
+      pickedPreset = currentGradingPreset();
+    } else if (!confirm('继续按各学习单自带的课次批改这 ' + targets.length + ' 份？' + (teacherReviewedCount ? ' 已人工评定的 '+teacherReviewedCount+' 份会跳过。' : ''))) {
+      return;
+    }
 
     batchRecheckRunning = true;
     batchRecheckAbort = false;
@@ -712,6 +759,8 @@ function initBatchRecheckButton() {
     let good = 0;
     let passed = 0;
     let needsRevision = 0;
+    let pendingCount = 0;
+    let skippedCount = 0;
     let aiCount = 0;
     let ruleCount = 0;
     let failedCount = 0;
@@ -733,16 +782,19 @@ function initBatchRecheckButton() {
           const url = (item.record_type || 'file') === 'classroom'
             ? `/api/classroom/batches/${Number(item.batch_id)}/students/${Number(item.student_no)}/recheck`
             : `/api/submissions/${item.id}/recheck`;
-          const res = await fetch(url, { method: 'POST' });
+          const res = fileMode ? await postFileGrade(url, pickedPreset, true) : await fetch(url, { method: 'POST' });
           const json = await res.json();
           if (json.success && json.checkInfo) {
             const st = json.checkInfo.status;
             if (st === 'excellent') excellent += 1;
             else if (st === 'good') good += 1;
             else if (st === 'passed') passed += 1;
-            else needsRevision += 1;
+            else if (st === 'needs_revision') needsRevision += 1;
+            else pendingCount += 1;
             if (json.checkInfo.source === 'ai') aiCount += 1;
             else ruleCount += 1;
+          } else if (json.skipped) {
+            skippedCount += 1;
           } else {
             failedCount += 1;
           }
@@ -770,8 +822,8 @@ function initBatchRecheckButton() {
       await loadSubmissions(true);
       alert(
         `${wasAborted ? '已停止批量批改' : '批量批改完成'}（处理 ${done}/${targets.length} 份）\n\n` +
-        `结果统计：优秀 ${excellent} 份 · 良好 ${good} 份 · 合格 ${passed} 份 · 待修改 ${needsRevision} 份` +
-        (failedCount ? ` · 失败 ${failedCount} 份` : '') +
+        `结果统计：优秀 ${excellent} 份 · 良好 ${good} 份 · 合格 ${passed} 份 · 待修改 ${needsRevision} 份 · 待核对 ${pendingCount} 份` +
+        (failedCount ? ` · 失败 ${failedCount} 份` : '') + (skippedCount ? ` · 保留人工评定 ${skippedCount} 份` : '') +
         `\n执行方式：AI 评定 ${aiCount} 份 · 本地规则 ${ruleCount} 份`
       );
     }
@@ -930,6 +982,8 @@ async function loadSubmissions(silent = false) {
   const filterSelect = document.getElementById('filterClassSelect');
   const selectedClass = filterSelect ? filterSelect.value : '';
   const tbody = document.getElementById('submissionsTableBody');
+  const timeQs = buildTimeQueryString();
+  if (!silent) updateCompactSubmissionSummary(selectedClass,true);
   if (!silent && tbody) {
     tbody.innerHTML = `
       <tr>
@@ -941,7 +995,6 @@ async function loadSubmissions(silent = false) {
   }
 
   try {
-    const timeQs = buildTimeQueryString();
     const reqs = [fetch(`/api/submissions?class_name=${encodeURIComponent(selectedClass)}&${timeQs}`)];
     if (selectedClass) {
       reqs.push(fetch(`/api/teacher/class-summary?class_name=${encodeURIComponent(selectedClass)}&${timeQs}`));
@@ -949,6 +1002,7 @@ async function loadSubmissions(silent = false) {
     const responses = await Promise.all(reqs);
     const subJson = await responses[0].json();
     const sumJson = responses[1] ? await responses[1].json() : null;
+    if ((filterSelect?.value || '') !== selectedClass || buildTimeQueryString() !== timeQs) return;
 
     currentClassSummary = (sumJson && sumJson.success) ? sumJson.data : null;
 
@@ -961,7 +1015,7 @@ async function loadSubmissions(silent = false) {
       const nextSig = JSON.stringify({
         filter: selectedClass,
         time: timeQs,
-        items: subJson.data.map(s => [s.id, s.updated_at, s.file_size, s.original_name, s.check_status, s.check_source, s.check_feedback, s.plagiarism_flag, s.device_id]),
+        items: subJson.data.map(s => [s.id, s.updated_at, s.file_size, s.original_name, s.check_status, s.check_source, s.check_feedback, s.check_detail_parsed, s.check_detail, s.device_id]),
         missing: sumJson && sumJson.data ? sumJson.data.missingCount : -1
       });
       cachedSubmissions = subJson.data;
@@ -984,7 +1038,106 @@ async function loadSubmissions(silent = false) {
   }
 }
 
-function getCheckStatusMeta(status) {
+function compactIsReview(item) {
+  return item.check_status === 'pending' && Boolean(reviewDetail(item).reviewNeeded);
+}
+function compactReviewReason(item) {
+  const detail = reviewDetail(item);
+  const labels = {
+    no_model: 'AI 渠道暂不可用', models_disagree: '两次判法不同',
+    second_model_unavailable: '没有可用的第二模型', review_invalid: '模型未给出可核对结果',
+    no_confirmation: '第二次仍拿不准', missing_lesson_basis: '未匹配到本课评分要求',
+    unreadable_submission: '未能完整读取文件', missing_answer_key: '缺少本课答案',
+    assignment_mismatch: '与所选课次不一致', lesson_not_identified: '无法确认是哪课',
+    a13_color_needs_test: '请运行舞台确认气球是否破碎'
+  };
+  return labels[detail.reviewReason] || '现有信息不足';
+}
+function compactReviewHtml(item) {
+  return compactIsReview(item) ? '<span class="submission-review-reason">' + escapeHtml(compactReviewReason(item)) + '</span>' : '';
+}
+function compactTimeHtml(value) {
+  const date = formatDate(value);
+  return '<time title="' + escapeHtml(date) + '">' + escapeHtml(currentTimeScope === 'today' ? date.slice(11,16) || date : date) + '</time>';
+}
+function updateCompactSubmissionSummary(filterClass, loading = false) {
+  const byId = id => document.getElementById(id);
+  const review = byId('compactReview');
+  if (!review) return;
+  byId('submissionsDetailView').classList.toggle('compact-one-class',!!filterClass);
+  const validScope = !!filterClass || currentTimeScope === 'today';
+  const rows = loading ? [] : cachedSubmissions;
+  const needed = rows.filter(compactIsReview).length;
+  const reviewOnly = byId('filterCheckStatusSelect').value === 'review_needed';
+  review.disabled = loading || (!reviewOnly && (!needed || !validScope));
+  review.textContent = reviewOnly ? '返回全部结果' : validScope && !loading ? '看 ' + needed + ' 份待核对' : '待核对';
+  review.setAttribute('aria-pressed',String(reviewOnly));
+  review.title = !validScope && !reviewOnly ? '请选择班级，或切回今天' : '';
+  const countsByStudent = records => new Set(records.filter(r => r.student_no != null).map(r => r.class_name + '|' + r.student_no)).size;
+  const total = currentClassSummary?.className === filterClass ? Number(currentClassSummary.totalCount) : 0;
+  const done = rows.filter(r => ['excellent','good','passed','needs_revision','rejected'].includes(r.check_status));
+  const submitted = countsByStudent(rows);
+  byId('compactSubmitted').textContent = loading ? '…' : submitted + (total > 0 ? ' / ' + total : '') + ' 人';
+  byId('compactProcessed').textContent = loading ? '…' : done.length + ' 份';
+  const missing = byId('compactMissing');
+  if (missing) {
+    missing.hidden = !filterClass || loading;
+    const count = byId('statUnsubmittedCount')?.textContent;
+    if (count && count !== '-') missing.querySelector('summary').textContent = '未交 ' + count;
+  }
+}
+function initCompactSubmissions() {
+  const byId = id => document.getElementById(id);
+  const scope = byId('compactScope'), review = byId('compactReview'), status = byId('filterCheckStatusSelect');
+  const date = byId('timeScopeGroup'), range = byId('timeRangeBadge');
+  if (!scope || !review || !status || !date || !range) return;
+  const stage = byId('tabSubmissions');
+  const menus = [...stage.querySelectorAll('.submission-pop')];
+  for (const menu of menus) menu.addEventListener('toggle',() => {
+    if (menu.open) menus.filter(other => other !== menu).forEach(other => { other.open = false; });
+  });
+  document.addEventListener('click',event => { menus.filter(m => !m.contains(event.target)).forEach(m => {m.open = false;}); });
+  stage.addEventListener('keydown',event => {
+    if (event.key !== 'Escape') return;
+    const open = menus.find(menu => menu.open && menu.contains(event.target));
+    if (open) { open.open = false; open.querySelector('summary').focus(); }
+  });
+  const syncScope = () => { scope.textContent = date.querySelector('.time-scope-btn.active')?.textContent || '时间范围'; };
+  date.addEventListener('click',event => {
+    const option = event.target.closest('[data-scope]');
+    if (!option) return;
+    syncScope();
+    if (['today','week','all'].includes(option.dataset.scope)) date.closest('details').open = false;
+  });
+  byId('compactCourseEdit').addEventListener('click',() => { byId('gradingCourseToggle').click(); });
+  byId('submissionFullColumns').addEventListener('change',event => {
+    byId('submissionsDetailView').classList.toggle('compact-full-columns',event.target.checked);
+  });
+  let oldFilters = null;
+  const secondaryIds = ['filterRecordTypeSelect','filterDeviceSelect','searchKeyword'];
+  review.addEventListener('click',() => {
+    if (status.value === 'review_needed') {
+      for (const id of secondaryIds) if (oldFilters?.[id] != null) byId(id).value = oldFilters[id];
+      status.value = oldFilters?.status || '';
+      oldFilters = null;
+    } else {
+      oldFilters = Object.fromEntries(secondaryIds.map(id => [id,byId(id).value]));
+      oldFilters.status = status.value;
+      for (const id of secondaryIds) byId(id).value = '';
+      status.value = 'review_needed';
+    }
+    status.dispatchEvent(new Event('change'));
+  });
+  byId('filterClassSelect').addEventListener('change',() => { oldFilters = null; });
+  syncScope();
+}
+
+function reviewDetail(item) {
+  if(item?.check_detail_parsed)return item.check_detail_parsed;
+  try{return JSON.parse(item?.check_detail||'{}')||{};}catch{return {};}
+}
+function getCheckStatusMeta(status,detail) {
+  if(status==='pending'&&detail?.reviewNeeded)return {label:'待核对',cls:'badge-check-pending'};
   const map = {
     excellent: { label: '优秀', cls: 'badge-check-excellent' },
     good: { label: '良好', cls: 'badge-check-good' },
@@ -994,52 +1147,6 @@ function getCheckStatusMeta(status) {
     pending: { label: '待检查', cls: 'badge-check-pending' }
   };
   return map[status] || map.pending;
-}
-
-function getPlagiarismFlagMeta(flag) {
-  const map = {
-    untouched_template: { label: '疑似原模板', title: '文件内容与下发空白资料完全一致' },
-    exact_file: { label: '完全雷同', title: '文件内容与同班同学提交的完全一致' },
-    near_duplicate: { label: '高度雷同', title: '作答文字或积木结构与同班同学高度雷同' },
-    same_device: { label: '同机代交', title: '同一台学生机今日替多位同学交作业' }
-  };
-  return map[flag] || null;
-}
-
-function isHighSuspicionPlagiarism(item, plagDetail) {
-  if (!item?.plagiarism_flag) return false;
-  if (plagDetail?.severity === 'high' || plagDetail?.severity === 'block') return true;
-  if (plagDetail?.severity === 'warn') return false;
-  const flags = Array.isArray(plagDetail?.flags) && plagDetail.flags.length > 0
-    ? plagDetail.flags
-    : [item.plagiarism_flag];
-  return flags.includes('untouched_template')
-    || flags.includes('exact_file')
-    || (flags.includes('same_device') && flags.includes('near_duplicate'));
-}
-
-function getPlagiarismDisplayLabel(item, plagDetail) {
-  const flags = Array.isArray(plagDetail?.flags) ? plagDetail.flags : [];
-  if (flags.includes('same_device') && flags.includes('near_duplicate')) {
-    return '同机+雷同';
-  }
-  return getPlagiarismFlagMeta(item?.plagiarism_flag)?.label || '异常预警';
-}
-
-function parsePlagiarismDetail(item) {
-  if (!item?.plagiarism_detail) return null;
-  try {
-    return JSON.parse(item.plagiarism_detail);
-  } catch (e) {
-    return null;
-  }
-}
-
-function hasPlagiarismFlag(item, targetFlag, plagDetail = null) {
-  if (!targetFlag) return false;
-  if (item?.plagiarism_flag === targetFlag) return true;
-  const detail = plagDetail || parsePlagiarismDetail(item);
-  return Array.isArray(detail?.flags) && detail.flags.includes(targetFlag);
 }
 
 function buildDeviceStats(submissions = []) {
@@ -1092,10 +1199,12 @@ function populateDeviceFilterOptions(submissions = []) {
     return a.shortId.localeCompare(b.shortId);
   });
 
+  const repeatedDevices = devices.filter(d => d.submissionCount >= 2);
   const multiDevices = devices.filter(d => d.studentCount >= 2);
   const multiSubmissionTotal = multiDevices.reduce((sum, d) => sum + d.submissionCount, 0);
 
   const options = ['<option value="">全部设备码</option>'];
+  if (repeatedDevices.length > 0) options.push(`<option value="__multi_submission__">同机多份（${repeatedDevices.length} 台）</option>`);
   if (multiDevices.length > 0) {
     options.push(`<option value="__multi_student__">多人共用设备 (${multiDevices.length}台·${multiSubmissionTotal}份)</option>`);
   }
@@ -1133,42 +1242,19 @@ function renderSubmissionsTable() {
     list = list.filter(item => (item.record_type || 'file') === filterType);
   }
   if (filterCheck) {
-    if (filterCheck === 'plagiarism') {
-      list = list.filter(item => Boolean(item.plagiarism_flag));
-    } else if (filterCheck === 'exact_file') {
-      const exactHashes = new Set();
-      const exactPeerIds = new Set();
-      for (const item of cachedSubmissions) {
-        const detail = parsePlagiarismDetail(item);
-        if (hasPlagiarismFlag(item, 'exact_file', detail)) {
-          if (item.file_hash) exactHashes.add(item.file_hash);
-          if (detail?.matchedPeer?.id) exactPeerIds.add(Number(detail.matchedPeer.id));
-        }
-      }
-      list = list
-        .filter(item => {
-          const detail = parsePlagiarismDetail(item);
-          if (hasPlagiarismFlag(item, 'exact_file', detail)) return true;
-          if (hasPlagiarismFlag(item, 'untouched_template', detail)) return false;
-          return (item.file_hash && exactHashes.has(item.file_hash)) || exactPeerIds.has(Number(item.id));
-        })
-        .sort((a, b) => {
-          const hashCmp = String(a.file_hash || '').localeCompare(String(b.file_hash || ''));
-          if (hashCmp !== 0) return hashCmp;
-          return String(a.updated_at || a.submitted_at || '').localeCompare(String(b.updated_at || b.submitted_at || ''));
-        });
-    } else if (filterCheck === 'needs_review') {
+    if (filterCheck === 'needs_review') {
       list = list.filter(item => item.check_status === 'needs_revision' || item.check_status === 'rejected');
     } else {
-      list = list.filter(item => (item.check_status || 'pending') === filterCheck);
+      list = list.filter(item => filterCheck==='review_needed' ? (item.check_status==='pending'&&reviewDetail(item).reviewNeeded) : (item.check_status || 'pending') === filterCheck);
     }
   }
   if (filterDevice) {
-    if (filterDevice === '__multi_student__') {
+    if (filterDevice === '__multi_submission__' || filterDevice === '__multi_student__') {
       list = list
         .filter(item => {
           const devId = String(item.device_id || '').trim();
-          return devId && (deviceStatsMap.get(devId)?.studentCount || 0) >= 2;
+          const counts=deviceStatsMap.get(devId);
+          return devId && (filterDevice==='__multi_student__' ? counts?.studentCount : counts?.submissionCount) >= 2;
         })
         .sort((a, b) => {
           const devCmp = String(a.device_id || '').localeCompare(String(b.device_id || ''));
@@ -1192,6 +1278,10 @@ function renderSubmissionsTable() {
       const ipMatch = (item.ip_address || '').toLowerCase().includes(keyword);
       return noMatch || nameMatch || fileMatch || deviceMatch || ipMatch;
     });
+  }
+
+  if ((filterClass || currentTimeScope === 'today') && !filterDevice) {
+    list = list.slice().sort((a,b) => Number(compactIsReview(b)) - Number(compactIsReview(a)));
   }
 
   // Only file submissions have numeric IDs for preview modal; batch recheck handles both files and classroom sheets
@@ -1259,6 +1349,8 @@ function renderSubmissionsTable() {
     if (missingBox) missingBox.style.display = 'none';
   }
 
+  updateCompactSubmissionSummary(filterClass);
+
   if (!list || list.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -1281,10 +1373,7 @@ function renderSubmissionsTable() {
         ? `<span class="badge badge-gray" title="${escapeHtml(rawDeviceId)}">${shortDeviceId}</span>`
         : '<span style="font-size:12px; color:var(--text-muted);">-</span>';
       const lessonTitle = escapeHtml(String(item.original_name || '').replace(/^\[课堂学习单\]\s*/, ''));
-      const checkMeta = getCheckStatusMeta(item.check_status || 'pending');
-      const sourceLabel = getCheckSourceLabel(item.check_source);
-      const feedbackText = item.check_feedback ? escapeHtml(item.check_feedback) : '';
-      const feedbackShort = feedbackText.length > 28 ? `${feedbackText.slice(0, 28)}…` : feedbackText;
+      const checkMeta = getCheckStatusMeta(item.check_status || 'pending',reviewDetail(item));
       html += `
         <tr>
           <td><span class="badge badge-blue">${escapeHtml(item.class_name)}</span></td>
@@ -1297,70 +1386,38 @@ function renderSubmissionsTable() {
             </div>
           </td>
           <td><span style="font-size:12px; color:var(--text-muted);">-</span></td>
-          <td>
-            <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-              <span class="badge ${checkMeta.cls}">${checkMeta.label}</span>
-              ${sourceLabel ? `<span style="font-size:11px; color:var(--text-muted);">(${sourceLabel}${item.check_score ? ` ${item.check_score}分` : ''})</span>` : ''}
-            </div>
-            ${feedbackText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;" title="${feedbackText}">${feedbackShort}</div>` : ''}
-          </td>
-          <td style="font-size: 12.5px; color: var(--text-muted);">${escapeHtml(formatDate(item.updated_at || item.submitted_at))}</td>
+          <td class="grading-result-cell"><span class="badge ${checkMeta.cls}">${checkMeta.label}</span>${compactReviewHtml(item)}</td>
+          <td style="font-size: 12.5px; color: var(--text-muted);">${compactTimeHtml(item.updated_at || item.submitted_at)}</td>
           <td>${deviceCell}</td>
           <td style="text-align: center; white-space: nowrap;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="openClassroomAttemptFromSubmissions(${Number(item.batch_id)}, ${Number(item.student_no)})" title="查看作答、AI点评与过程复盘">查看/复盘</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openClassroomAttemptFromSubmissions(${Number(item.batch_id)}, ${Number(item.student_no)})" title="查看作答、AI点评与过程复盘">${compactIsReview(item) ? '核对' : '查看'}</button>
+            <details class="submission-row-menu"><summary aria-label="学习单更多操作">···</summary>
             <button type="button" class="btn btn-outline btn-sm" style="margin-left: 4px;" onclick="recheckClassroomAttemptFromSubmissions(${Number(item.batch_id)}, ${Number(item.student_no)}, this)" title="立即触发 AI/规则批改">批改</button>
-            <button type="button" class="btn btn-outline-danger btn-sm" style="margin-left: 4px;" onclick="deleteClassroomAttemptFromSubmissions(${Number(item.batch_id)}, ${Number(item.student_no)})" title="删除该生学习单记录">删除</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" style="margin-left: 4px;" onclick="deleteClassroomAttemptFromSubmissions(${Number(item.batch_id)}, ${Number(item.student_no)})" title="删除该生学习单记录">删除</button></details>
           </td>
         </tr>
       `;
       return;
     }
 
+    const kindName = /\.(mp|sb3)$/i.test(item.original_name || '') ? '程序' : /\.docx?$/i.test(item.original_name || '') ? 'Word' : '文件';
     const safeNote = escapeHtml(item.note || '');
     const noteBadge = item.note ? `<span title="${safeNote}" class="badge badge-orange" style="margin-left: 4px; cursor:help;">备注</span>` : '';
-    const checkMeta = getCheckStatusMeta(item.check_status || 'pending');
-    const sourceLabel = getCheckSourceLabel(item.check_source);
-    const feedbackText = item.check_feedback ? escapeHtml(item.check_feedback) : '';
-    const feedbackShort = feedbackText.length > 26 ? `${feedbackText.slice(0, 26)}…` : feedbackText;
-    let checkDetail = item.check_detail_parsed || null;
-    if (!checkDetail && item.check_detail) {
-      try { checkDetail = JSON.parse(item.check_detail); } catch (e) {}
-    }
-    const matchedPresetHtml = checkDetail?.matchedPresetName
-      ? `<div style="font-size:11px; color:var(--accent); margin-top:2px;" title="${checkDetail.matchConfidence ? `匹配置信度 ${checkDetail.matchConfidence}%` : ''}">${escapeHtml(checkDetail.matchedPresetName)}</div>`
-      : (checkDetail?.matchMethod === 'none' && item.check_status && item.check_status !== 'pending'
-        ? '<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">通用检查</div>'
-        : '');
-
-    const plagDetail = parsePlagiarismDetail(item);
-    const plagMeta = item.plagiarism_flag ? getPlagiarismFlagMeta(item.plagiarism_flag) : null;
-    const plagHigh = isHighSuspicionPlagiarism(item, plagDetail);
-    const plagLabel = plagMeta ? getPlagiarismDisplayLabel(item, plagDetail) : '';
-    const plagSummary = plagDetail?.summary ? escapeHtml(plagDetail.summary) : '';
-    const plagShort = plagSummary.length > 28 ? `${plagSummary.slice(0, 28)}…` : plagSummary;
-    const exactOriginBadge = (filterCheck === 'exact_file' && !plagMeta)
-      ? `<div style="margin-top:3px;"><span class="badge badge-gray" style="font-size:11px;">原提交方（被完全雷同）</span></div>`
-      : '';
-    const plagHtml = plagMeta
-      ? `<div style="margin-top:3px;">
-           <span class="${plagHigh ? 'badge badge-check-rejected' : 'badge badge-check-revision'}" title="${plagSummary || plagMeta.title}" style="font-size:11px;">${plagLabel} · ${plagHigh ? '强嫌疑(未扣宠物)' : '仅记录'}</span>
-           ${plagSummary ? `<div style="font-size:11px; color:${plagHigh ? 'var(--danger-ink)' : 'var(--text-secondary)'}; margin-top:2px; font-weight:500;" title="${plagSummary}">${plagShort}</div>` : ''}
-         </div>`
-      : exactOriginBadge;
+    const checkMeta = getCheckStatusMeta(item.check_status || 'pending',reviewDetail(item));
     const rawDeviceId = String(item.device_id || '').trim();
     const shortDeviceId = rawDeviceId ? escapeHtml(rawDeviceId.slice(0, 6).toUpperCase()) : '';
     const devStat = rawDeviceId ? deviceStatsMap.get(rawDeviceId) : null;
-    const isMultiDevice = Boolean(devStat && devStat.studentCount >= 2);
+    const isMultiDevice = Boolean(devStat && devStat.submissionCount >= 2);
     const isDeviceFilterActive = Boolean(rawDeviceId && filterDevice === rawDeviceId);
     const deviceTitle = rawDeviceId
       ? `浏览器设备标识: ${escapeHtml(rawDeviceId)}${devStat ? `（当前范围 ${devStat.studentCount} 人 · ${devStat.submissionCount} 份）` : ''}，点击按此设备筛选`
       : '';
     const deviceIpHtml = shortDeviceId
-      ? `<button type="button" class="device-filter-chip${isMultiDevice ? ' is-multi' : ''}${isDeviceFilterActive ? ' is-active' : ''}" data-device-id="${escapeHtml(rawDeviceId)}" title="${deviceTitle}">${shortDeviceId}${isMultiDevice ? ` · ${devStat.studentCount}人` : ''}</button><div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escapeHtml(item.ip_address || '-')}</div>`
+      ? `<button type="button" class="device-filter-chip${isMultiDevice ? ' is-multi' : ''}${isDeviceFilterActive ? ' is-active' : ''}" data-device-id="${escapeHtml(rawDeviceId)}" title="${deviceTitle}">${shortDeviceId}${isMultiDevice ? ` · ${devStat.submissionCount}份` : ''}</button><div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${escapeHtml(item.ip_address || '-')}</div>`
       : `<span style="font-size:12px; color:var(--text-muted);">${escapeHtml(item.ip_address || '-')}</span>`;
 
     html += `
-      <tr${plagHigh ? ' style="background:rgba(255, 59, 48, 0.04);"' : ''}>
+      <tr>
         <td><span class="badge badge-blue">${escapeHtml(item.class_name)}</span></td>
         <td><strong>${paddedNo} 号</strong></td>
         <td>${item.student_name ? escapeHtml(item.student_name) : '<span style="color:var(--text-muted);">未署名</span>'}</td>
@@ -1368,25 +1425,19 @@ function renderSubmissionsTable() {
           <div style="font-weight: 600; word-break: break-all;">
             ${escapeHtml(item.original_name)} ${noteBadge}
           </div>
+          <div class="submission-kind">${kindName}</div>
           ${item.note ? `<div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">备注: ${safeNote}</div>` : ''}
         </td>
         <td><span class="badge badge-gray">${formatBytes(item.file_size)}</span></td>
-        <td>
-          <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-            <span class="badge ${checkMeta.cls}">${checkMeta.label}</span>
-            ${sourceLabel ? `<span style="font-size:11px; color:var(--text-muted);">(${sourceLabel}${item.check_score ? ` ${item.check_score}分` : ''})</span>` : ''}
-          </div>
-          ${plagHtml}
-          ${matchedPresetHtml}
-          ${feedbackText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;" title="${feedbackText}">${feedbackShort}</div>` : ''}
-        </td>
-        <td style="font-size: 12.5px; color: var(--text-muted);">${escapeHtml(formatDate(item.updated_at || item.submitted_at))}</td>
+        <td class="grading-result-cell"><span class="badge ${checkMeta.cls}">${checkMeta.label}</span>${compactReviewHtml(item)}</td>
+        <td style="font-size: 12.5px; color: var(--text-muted);">${compactTimeHtml(item.updated_at || item.submitted_at)}</td>
         <td>${deviceIpHtml}</td>
         <td style="text-align: center; white-space: nowrap;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="openPreviewModal(${item.id})" title="在线预览并复核">预览</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="openPreviewModal(${item.id})" title="在线预览并复核">${compactIsReview(item) ? '核对' : '查看'}</button>
+          <details class="submission-row-menu"><summary aria-label="文件更多操作">···</summary>
           <button type="button" class="btn btn-outline btn-sm" style="margin-left: 4px;" onclick="recheckSingleSubmission(${item.id}, this)" title="立即触发 AI/自动批改">批改</button>
           <a href="/api/submissions/download/${item.id}" class="btn btn-outline btn-sm" style="margin-left: 4px;" download title="下载原文件">下载</a>
-          <button type="button" class="btn btn-outline-danger btn-sm" style="margin-left: 4px;" onclick="deleteSubmissionItem(${item.id})" title="删除">删除</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" style="margin-left: 4px;" onclick="deleteSubmissionItem(${item.id})" title="删除">删除</button></details>
         </td>
       </tr>
     `;
@@ -1396,13 +1447,14 @@ function renderSubmissionsTable() {
 
 async function recheckSingleSubmission(id, btnEl) {
   if (!id) return;
+  const preset = currentGradingPreset();
   const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
     btnEl.textContent = '...';
   }
   try {
-    const res = await fetch(`/api/submissions/${id}/recheck`, { method: 'POST' });
+    const res = await postFileGrade(`/api/submissions/${id}/recheck`, preset, true);
     const json = await res.json();
     if (!json.success) {
       alert(json.message || '批改失败');
@@ -1489,7 +1541,59 @@ async function deleteClassroomAttemptFromSubmissions(batchId, studentNo) {
 }
 
 // 4. Materials Management (Upload assignment & handouts)
+function bindMaterialPermissions(){
+ const by=id=>document.getElementById(id),scope=by('materialScope'),cls=by('materialScopeClass'),dialog=by('materialPermissionDialog'),editScope=by('editMaterialScope'),editClass=by('editMaterialClass');
+ if(!scope||!dialog)return;
+ let item=null;
+ async function fill(select,value){
+   if(!cachedClasses.length)await loadClassesForFilter();
+   select.replaceChildren(new Option('请选择班级',''),...cachedClasses.map(c=>new Option(c.name,c.name)));
+   select.value=value||'';
+ }
+ scope.addEventListener('change',()=>{cls.hidden=scope.value!=='class';if(!cls.hidden)fill(cls,cls.value);});
+ editScope.addEventListener('change',()=>{editClass.hidden=editScope.value!=='class';by('copyMaterialLink').hidden=true;by('materialReadonlyLink').hidden=true;by('materialLinkHelp').hidden=editClass.hidden;});
+ editClass.addEventListener('change',()=>{by('copyMaterialLink').hidden=true;by('materialReadonlyLink').hidden=true;});
+ function copyControls(){
+   const has=item?.permission?.scope==='class'&&Boolean(item.permission.sharedPath);
+   const field=by('materialReadonlyLink');
+   field.hidden=true;
+   field.value=has?new URL(item.permission.sharedPath,location.origin).href:'';
+   by('copyMaterialLink').hidden=!has;
+   by('materialLinkHelp').hidden=!has;
+ }
+ window.openMaterialPermission=async material=>{
+   item=material;
+   by('materialPermissionFile').textContent=item.title;
+   by('materialPermissionNotice').textContent='';
+   editScope.value=item.permission?.scope||'all';
+   await fill(editClass,item.permission?.className);
+   editClass.hidden=editScope.value!=='class';
+   copyControls();dialog.showModal();
+ };
+ by('cancelMaterialPermission').addEventListener('click',()=>dialog.close());
+ by('copyMaterialLink').addEventListener('click',async()=>{
+   const field=by('materialReadonlyLink');if(!field.value)return;
+   try{await navigator.clipboard.writeText(field.value);by('materialPermissionNotice').textContent='已复制下载链接。';}
+   catch{field.hidden=false;field.focus();field.select();by('materialPermissionNotice').textContent='请复制已选中的下载链接。';}
+ });
+ by('saveMaterialPermission').addEventListener('click',async e=>{
+   if(!item)return;
+   if(editScope.value==='class'&&!editClass.value){by('materialPermissionNotice').textContent='请先选择班级。';return;}
+   const button=e.currentTarget;button.disabled=true;
+   try{
+     const res=await fetch('/api/materials/'+encodeURIComponent(item.id)+'/permission',{
+       method:'PATCH',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({scope:editScope.value,className:editClass.value})
+     });
+     const json=await res.json();if(!json.success)throw Error(json.message||'未保存');
+     item=json.data;copyControls();by('materialPermissionNotice').textContent='权限已保存。';void loadMaterialsList();
+   }catch(err){by('materialPermissionNotice').textContent=err.message||'未保存，请重试。';}
+   finally{button.disabled=false;}
+ });
+}
+
 function initMaterialsManagement() {
+  bindMaterialPermissions();
   const form = document.getElementById('uploadMaterialForm');
   const fileInput = document.getElementById('materialFileInput');
   const fileInfo = document.getElementById('materialFileInfo');
@@ -1613,6 +1717,11 @@ function initMaterialsManagement() {
       const title = (document.getElementById('materialTitle').value || '').trim();
       const formData = new FormData();
       formData.append('title', title);
+      const scope=document.getElementById('materialScope')?.value||'all';
+      const scopeClass=document.getElementById('materialScopeClass')?.value||'';
+      if(scope==='class'&&!scopeClass){showMaterialNotice('error','请先选择班级');return;}
+      formData.append('scope',scope);
+      formData.append('className',scopeClass);
       for (const file of selectedMaterialFiles) {
         formData.append('files', file);
       }
@@ -1670,7 +1779,7 @@ async function loadMaterialsList() {
     if (!json.success || !json.data || json.data.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 40px;">
+          <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 40px;">
             暂无已发布的学习资料或作业文件
           </td>
         </tr>
@@ -1688,7 +1797,9 @@ async function loadMaterialsList() {
           </td>
           <td><span class="badge badge-gray">${formatBytes(item.file_size)}</span></td>
           <td style="font-size: 13px; color: var(--text-muted);">${escapeHtml(formatDate(item.created_at))}</td>
+          <td><span class="badge badge-gray">${escapeHtml(item.permission?.scope === "class" ? item.permission.className : item.permission?.scope === "teacher" ? "仅教师" : "所有学生")}</span></td>
           <td style="text-align: center;">
+            <button type="button" class="btn btn-outline btn-sm" data-material-permission="${Number(item.id)}">权限</button>
             <a href="/api/materials/download/${item.id}" class="btn btn-outline btn-sm" download>下载</a>
             <button type="button" class="btn btn-outline-danger btn-sm" style="margin-left: 6px;" onclick="deleteMaterialItem(${item.id})">删除</button>
           </td>
@@ -1696,10 +1807,14 @@ async function loadMaterialsList() {
       `;
     });
     tbody.innerHTML = html;
+    tbody.querySelectorAll("[data-material-permission]").forEach(btn=>btn.addEventListener("click",()=>{
+      const item=json.data.find(row=>String(row.id)===btn.dataset.materialPermission);
+      if(item) window.openMaterialPermission?.(item);
+    }));
   } catch (err) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="4" style="text-align: center; color: var(--danger); padding: 30px;">
+        <td colspan="5" style="text-align: center; color: var(--danger); padding: 30px;">
           加载资料列表失败
         </td>
       </tr>
@@ -2270,9 +2385,13 @@ function updateCheckSettingsSummaryPill() {
   if (!pill || !checkSettingsState) return;
   const chk = checkSettingsState.checkConfig || {};
   const g = checkSettingsState.uploadGuard || {};
+  const compact = document.getElementById('compactCheckStatus');
+  if (compact) {
+    compact.dataset.on = String(Boolean(chk.enabled));
+    compact.textContent = chk.enabled ? '自动批改已开启' : '自动批改已关闭';
+  }
   const activePreset = cachedPresets.find(p => Number(p.id) === Number(chk.activePresetId));
   const checkStr = chk.enabled ? '自动检查:开' : '自动检查:关';
-  const antiCopyStr = chk.antiCopyEnabled !== false ? '防抄袭:开' : '防抄袭:关';
   const pool = getAiPoolSummaryLocal(chk);
   const aiStr = chk.aiEnabled
     ? `AI 轮询(${pool.enabledChannels}渠道/${pool.totalKeys}Key)`
@@ -2282,7 +2401,7 @@ function updateCheckSettingsSummaryPill() {
     : (chk.autoMatchPreset !== false ? '自动识别课次' : '通用检查');
   const guardStr = `上限 ${g.maxFileSizeMB || 20}MB / ${g.maxFilesPerSubmit || 3}文件`;
   pill.className = chk.enabled ? 'badge badge-blue' : 'badge badge-gray';
-  pill.textContent = `${checkStr} · ${antiCopyStr} · ${aiStr} · ${presetStr} · ${guardStr}`;
+  pill.textContent = `${checkStr} · ${aiStr} · ${presetStr} · ${guardStr}`;
 }
 
 function getPriorityMeta(priority) {
@@ -2450,6 +2569,18 @@ async function runAiTestRequest(channelIndex = null, triggerBtn = null) {
   }
 }
 
+function fillLessonRubricInputs(value) {
+  const s=String(value||'');
+  const m=/^\s*【程序批改要求】\s*$/m.exec(s);
+  const a=document.getElementById('lessonPromptInput'), b=document.getElementById('lessonProgramInput');
+  if(a)a.value=m?s.slice(0,m.index).trim():s;
+  if(b)b.value=m?s.slice(m.index+m[0].length).trim():'';
+}
+function readLessonRubricInputs() {
+  const a=document.getElementById('lessonPromptInput')?.value?.trim()||'';
+  const b=document.getElementById('lessonProgramInput')?.value?.trim()||'';
+  return b ? a+'\n【程序批改要求】\n'+b : a;
+}
 function renderPresetSelectAndRefs() {
   const sel = document.getElementById('presetSelect');
   const refsBox = document.getElementById('refFilesList');
@@ -2470,11 +2601,11 @@ function renderPresetSelectAndRefs() {
   const activePreset = cachedPresets.find(p => String(p.id) === activeId) || null;
   if (activePreset) {
     if (nameInput) nameInput.value = activePreset.name || '';
-    if (promptInput) promptInput.value = activePreset.prompt || '';
+    fillLessonRubricInputs(activePreset.prompt || '');
     if (extInput) extInput.value = activePreset.allowed_exts || '';
   } else if (isAutoMode) {
     if (nameInput) nameInput.value = '';
-    if (promptInput) promptInput.value = '';
+    fillLessonRubricInputs('');
     if (extInput) extInput.value = '';
   } else {
     if (nameInput) nameInput.value = '';
@@ -2482,7 +2613,7 @@ function renderPresetSelectAndRefs() {
 
   if (refsBox) {
     if (!activePreset && isAutoMode) {
-      refsBox.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">当前为「自动识别课次」模式：将按文件名与积木/文档内容自动匹配预设，未匹配到则做通用检查</span>';
+      refsBox.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">当前为「自动识别课次」模式：将按文件名与积木/文档内容自动匹配预设，未匹配到会留在待核对</span>';
     } else if (!activePreset) {
       refsBox.innerHTML = '<span style="font-size:12px; color:var(--text-muted);">请先填写课次名称并点击「存为预设」，或直接上传参考文件</span>';
     } else if (!activePreset.reference_files || activePreset.reference_files.length === 0) {
@@ -2497,6 +2628,20 @@ function renderPresetSelectAndRefs() {
     }
   }
   updateCheckSettingsSummaryPill();
+}
+
+async function loadAiUsageSummary(){
+  const node=document.getElementById('aiUsageSummary');
+  if(!node)return;
+  try{
+    const j=await (await fetch('/api/check-settings/ai-usage?days=7')).json();
+    if(!j.success)throw Error();
+    const label={worksheet:'学习单',upload:'文件作业',legacy:'旧版批改',grading:'批改',connection_test:'连接测试'};
+    const fmt=(v)=>v==null?'未返回':Number(v).toLocaleString('zh-CN');
+    if(!j.data.length){node.textContent='暂无新调用记录。过去的批改用量无法补录。';return;}
+    const cols=['日期','渠道','模型','用途','调用 / 失败','无用量','输入','输出','总计'];
+    node.innerHTML='<table><thead><tr>'+cols.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+j.data.map(x=>'<tr>'+[x.day,x.channel,x.model,label[x.purpose]||x.purpose,x.calls+' / '+x.failures,x.calls-x.measured,fmt(x.input),fmt(x.output),fmt(x.total)].map(v=>'<td style="white-space:nowrap;padding:4px 10px">'+escapeHtml(String(v??''))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  }catch{node.textContent='暂时无法读取用量。';}
 }
 
 async function loadCheckSettingsPanel() {
@@ -2515,10 +2660,8 @@ async function loadCheckSettingsPanel() {
     const autoUnlockChk = document.getElementById('chkAutoUnlockPet');
     if (autoUnlockChk) autoUnlockChk.checked = Boolean(chk.autoUnlockPet);
     syncSendPetEntryToggles(Boolean(chk.sendPetEntryOnPass));
-    const antiCopyChk = document.getElementById('chkAntiCopyEnabled');
-    if (antiCopyChk) antiCopyChk.checked = chk.antiCopyEnabled !== false;
     const promptInput = document.getElementById('lessonPromptInput');
-    if (promptInput) promptInput.value = chk.lessonPrompt || '';
+    fillLessonRubricInputs(chk.lessonPrompt || '');
     const lessonExts = document.getElementById('lessonAllowedExts');
     if (lessonExts) lessonExts.value = chk.allowedExts || '';
 
@@ -2533,6 +2676,11 @@ async function loadCheckSettingsPanel() {
     const gExts = document.getElementById('guardAllowedExts');
     if (gExts) gExts.value = g.allowedExts || '';
 
+    const use=document.getElementById('aiUsageDetails');
+    if(use){
+      use.ontoggle=()=>{if(use.open)loadAiUsageSummary();};
+      if(use.open)loadAiUsageSummary();
+    }
     const chkAi = document.getElementById('chkAiEnabled');
     if (chkAi) chkAi.checked = Boolean(chk.aiEnabled);
 
@@ -2559,7 +2707,7 @@ async function saveCheckSettingsPanel(silent = false) {
       antiCopyEnabled: document.getElementById('chkAntiCopyEnabled')?.checked !== false,
       autoMatchPreset: selVal === '__auto__',
       activePresetId: (selVal && selVal !== '__auto__') ? Number(selVal) : null,
-      lessonPrompt: document.getElementById('lessonPromptInput')?.value || '',
+      lessonPrompt: readLessonRubricInputs(),
       allowedExts: document.getElementById('lessonAllowedExts')?.value || '',
       aiEnabled: Boolean(document.getElementById('chkAiEnabled')?.checked),
       aiChannels: collectAiChannelsPayload()
@@ -2625,12 +2773,14 @@ function initCheckSettingsPanel() {
   if (quickToggle) {
     quickToggle.addEventListener('change', async () => {
       const enabled = quickToggle.checked;
-      syncAutoCheckToggles(enabled);
-      if (checkSettingsState?.checkConfig) {
-        checkSettingsState.checkConfig.enabled = enabled;
-      }
-      updateCheckSettingsSummaryPill();
-      await saveCheckSettingsPanel(true);
+      syncAutoCheckToggles(!enabled);
+      try {
+        const body={checkConfig:{enabled,...(enabled?{activePresetId:null,autoMatchPreset:true}:{})}};
+        const res=await fetch('/api/check-settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const j=await res.json();
+        if(!j.success)throw Error(j.message||'保存失败');
+        await loadCheckSettingsPanel();
+      } catch { alert('自动批改设置未保存，请重试。'); await loadCheckSettingsPanel(); }
     });
   }
 
@@ -2646,8 +2796,9 @@ function initCheckSettingsPanel() {
   }
 
   if (chkAutoCheck) {
-    chkAutoCheck.addEventListener('change', () => {
+    chkAutoCheck.addEventListener('change', async () => {
       const enabled = chkAutoCheck.checked;
+      if (enabled && presetSelect) presetSelect.value = '__auto__';
       syncAutoCheckToggles(enabled);
       if (checkSettingsState?.checkConfig) {
         checkSettingsState.checkConfig.enabled = enabled;
@@ -2787,11 +2938,11 @@ function initCheckSettingsPanel() {
       const p = cachedPresets.find(item => String(item.id) === String(id));
       if (p) {
         document.getElementById('presetNameInput').value = p.name || '';
-        document.getElementById('lessonPromptInput').value = p.prompt || '';
+        fillLessonRubricInputs(p.prompt || '');
         document.getElementById('lessonAllowedExts').value = p.allowed_exts || '';
       } else if (isAuto) {
         document.getElementById('presetNameInput').value = '';
-        document.getElementById('lessonPromptInput').value = '';
+        fillLessonRubricInputs('');
         document.getElementById('lessonAllowedExts').value = '';
         if (checkSettingsState?.checkConfig) {
           checkSettingsState.checkConfig.lessonPrompt = '';
@@ -2832,7 +2983,7 @@ function initCheckSettingsPanel() {
           body: JSON.stringify({
             id: targetId,
             name,
-            prompt: document.getElementById('lessonPromptInput').value,
+            prompt: readLessonRubricInputs(),
             allowed_exts: document.getElementById('lessonAllowedExts').value,
             activate: true
           })
@@ -2885,7 +3036,7 @@ function initCheckSettingsPanel() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: autoName,
-            prompt: document.getElementById('lessonPromptInput').value,
+            prompt: readLessonRubricInputs(),
             allowed_exts: document.getElementById('lessonAllowedExts').value,
             activate: true
           })
@@ -3618,6 +3769,27 @@ function renderPreviewContentStage(preview) {
   }
 }
 
+function gradingReviewSummary(first, second) {
+  const text = v => typeof v === 'string' && v.trim() && !/\[object Object\]/.test(v) ? v.trim() : '';
+  const words={met:"已看到",contradicted:"发现冲突",unknown:"没能确认",unclear:"没能确认",correct:"正确",wrong:"有误",partial:"部分符合",missing:"缺少作答"};
+  const good = r => Boolean(r && typeof r === 'object' && !Array.isArray(r));
+  const rows = v => Array.isArray(v) ? v.filter(good) : [];
+  const key = r => String(r.id ?? r.itemId ?? r.point ?? "");
+  const state = r => words[r?.status || r?.verdict] || '';
+  const a = rows(first), b = rows(second), compared=[];
+  for(const r of a){
+    const rb=b.find(x=>key(x)===key(r));
+    if(!rb||!state(r)||!state(rb)||state(r)===state(rb))continue;
+    const title=text(r.point) || text(rb.point) || ('第'+key(r)+'项');
+    compared.push(title.slice(0,70)+'：初判'+state(r)+'，复判'+state(rb));
+  }
+  if(compared.length)return compared.slice(0,2);
+  const plain=[text(first),text(second)].filter(Boolean);
+  if(plain.length)return Array.from(new Set(plain)).slice(0,2);
+  const out=[...a,...b].filter(r=>state(r)&&state(r)!=="已看到"&&state(r)!=="正确").map(r=>text(r.detail)||text(r.comment)).filter(Boolean);
+  return Array.from(new Set(out)).slice(0,2);
+}
+
 async function openPreviewModal(submissionId) {
   const modal = document.getElementById('previewModal');
   const stage = document.getElementById('previewContentStage');
@@ -3659,26 +3831,14 @@ async function openPreviewModal(submissionId) {
     document.getElementById('previewStudentMeta').textContent = `${sub.class_name} · ${paddedNo}号${namePart}`;
     document.getElementById('previewSubmitMeta').textContent = `提交时间：${formatDate(sub.updated_at || sub.submitted_at)}${sub.note ? ` · 备注：${sub.note}` : ''}`;
 
-    const meta = getCheckStatusMeta(sub.check_status || 'pending');
+    const meta = getCheckStatusMeta(sub.check_status || 'pending',reviewDetail(sub));
     const badgeEl = document.getElementById('previewCheckBadge');
     badgeEl.className = `badge ${meta.cls}`;
     badgeEl.textContent = `${meta.label}${sub.check_score ? ` (${sub.check_score}分)` : ''}`;
 
     document.getElementById('previewCheckFeedback').textContent = sub.check_feedback || '暂无检查评语';
     const detail = sub.check_detail_parsed;
-    const plagDetail = sub.plagiarism_detail_parsed;
-    const plagHigh = isHighSuspicionPlagiarism(sub, plagDetail);
     const detailParts = [];
-    if (sub.plagiarism_flag) {
-      const plagLabel = getPlagiarismDisplayLabel(sub, plagDetail);
-      if (plagHigh) {
-        detailParts.push(`${plagLabel}（强嫌疑 · 未扣宠物）：${plagDetail?.summary || '疑似抄袭或未改模板'}（仅记录未拦宠物，如确认抄袭可点打回收回宠物权限，点合格/优秀可消除记录）`);
-      } else {
-        detailParts.push(`${plagLabel}（仅记录 · 未扣宠物）：${plagDetail?.summary || '疑似雷同或同机代交'}（如确认抄袭可点打回收回宠物权限，点合格/优秀可消除记录）`);
-      }
-    } else if (plagDetail?.resolvedByTeacher) {
-      detailParts.push('已通过教师复核解除雷同预警');
-    }
     if (sub.device_id) detailParts.push(`设备ID：${String(sub.device_id).slice(0, 8).toUpperCase()}`);
     if (sub.check_source) detailParts.push(`检查方式：${getCheckSourceLabel(sub.check_source)}`);
     if (detail?.matchedPresetName) {
@@ -3688,13 +3848,20 @@ async function openPreviewModal(submissionId) {
     } else if (detail?.matchMethod === 'none' && sub.check_status && sub.check_status !== 'pending') {
       detailParts.push('识别课次：未匹配预设（通用检查）');
     }
+    if(detail?.reviewNeeded){
+      const why={no_model:'AI 渠道暂不可用',models_disagree:'两次判法不同',second_model_unavailable:'没有可用的第二模型',review_invalid:'模型未给出可核对结果',no_confirmation:'第二模型仍拿不准',missing_lesson_basis:'本次未匹配到评分要求',unreadable_submission:'文件内容未能提取完整',missing_answer_key:'缺少本课答案',assignment_mismatch:'文件类型、年级或课号和所选课次不一致',lesson_not_identified:'未能认出这份作业的课次',a13_color_needs_test:'气球取色和参考素材不一致，请在舞台运行确认是否会破碎'};
+      detailParts.push('待核对：'+(why[detail.reviewReason]||'现有信息不足'));
+      detailParts.push(...gradingReviewSummary(detail.firstReview,detail.secondReview));
+    }
+    const excerpt=detail?.checks?.find(x=>x.quote)?.quote;
+    if(excerpt)detailParts.push('作业摘录：'+excerpt);
     if (detail?.coveragePct !== undefined) detailParts.push(`参考结构匹配度：${detail.coveragePct}%`);
     if (detail?.overlapPct !== undefined) detailParts.push(`答案要点覆盖：${detail.overlapPct}%`);
     if (detail?.missingOpcodes?.length) detailParts.push(`缺失参考积木：${detail.missingOpcodes.join(', ')}`);
     const detailBox = document.getElementById('previewCheckDetailBox');
     detailBox.textContent = detailParts.join(' · ');
-    detailBox.style.color = sub.plagiarism_flag ? (plagHigh ? '#dc2626' : '#b45309') : '';
-    detailBox.style.fontWeight = sub.plagiarism_flag ? '600' : '';
+    detailBox.style.color = '';
+    detailBox.style.fontWeight = '';
 
     document.getElementById('previewReviewFeedback').value = '';
     renderPreviewContentStage(preview);
@@ -3745,6 +3912,8 @@ async function submitTeacherReview(status) {
 
 async function recheckCurrentSubmission() {
   if (!currentPreviewSubmissionId) return;
+  const submissionId = currentPreviewSubmissionId;
+  const preset = currentGradingPreset();
   const msgEl = document.getElementById('previewActionMsg');
   const btnRecheck = document.getElementById('btnRecheckSubmission');
   if (btnRecheck) btnRecheck.disabled = true;
@@ -3753,7 +3922,7 @@ async function recheckCurrentSubmission() {
     msgEl.textContent = '正在执行 AI/自动批改...';
   }
   try {
-    const res = await fetch(`/api/submissions/${currentPreviewSubmissionId}/recheck`, { method: 'POST' });
+    const res = await postFileGrade(`/api/submissions/${submissionId}/recheck`, preset, true);
     const json = await res.json();
     if (json.success) {
       await loadSubmissions(true);
@@ -3761,7 +3930,7 @@ async function recheckCurrentSubmission() {
       if (msgEl) {
         const info = json.checkInfo || {};
         const srcText = info.source === 'ai' ? 'AI 评定' : '本地规则';
-        const meta = getCheckStatusMeta(info.status || json.data?.check_status || 'pending');
+        const meta = getCheckStatusMeta(info.status || json.data?.check_status || 'pending',info.detail);
         const scorePart = (info.score !== undefined && info.score !== null) ? ` (${info.score}分)` : '';
         msgEl.style.color = 'var(--success)';
         msgEl.textContent = `${srcText}完成：${meta.label}${scorePart}`;

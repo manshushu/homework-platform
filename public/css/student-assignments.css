@@ -1,0 +1,10 @@
+
+.assignment-student-banner[hidden],.assignment-student-banner + form[hidden]{display:none!important}
+.assignment-student-banner{padding:12px 14px;margin:0 0 14px;border-radius:12px;background:#eff6ff;border:1px solid #cfe0ff;color:#173866;display:grid;gap:5px;overflow-wrap:anywhere}
+.assignment-student-banner>strong{font-size:16px}
+.assignment-student-banner p{margin:2px 0;white-space:pre-wrap}
+.assignment-student-meta{display:block;font-size:12px;color:var(--text-muted,#52647c);margin-top:3px}
+.assignment-student-back{color:#2357a8;font-size:12px;justify-self:start}
+.assignment-student-file{padding:10px 0;display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-color,#e4ebf2)}
+.assignment-student-file>div{min-width:0;overflow-wrap:anywhere}
+.assignment-student-file .btn{flex:none}

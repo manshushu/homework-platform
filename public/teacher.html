@@ -4,8 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>上课平台</title>
-  <link rel="stylesheet" href="/css/teacher.css">
+  <link rel="stylesheet" href="/css/teacher.css?v=20261216-catalog2">
   <link rel="stylesheet" href="/css/classroom.css">
+  <link rel="stylesheet" href="/css/teacher-submissions-compact.css?v=20261216wrap1">
+  <link rel="stylesheet" href="/css/teacher-assignments.css?v=20261216-materialsmerge">
+<style>
+    .grading-result-cell { white-space:nowrap; }
+    .grade-flag { margin-left:6px; color:var(--text-muted,#64748b); font-size:12px; }
+    .grade-flag-high { color:var(--danger-ink,#b42318); }
+  </style>
 </head>
 <body>
   <div class="teacher-shell">
@@ -95,7 +102,88 @@
           </div>
         </div>
 
-        <!-- Slim Check Status Strip -->
+        <div class="card submission-compact">
+  <div class="submission-toolbar">
+    <select id="filterClassSelect" aria-label="班级" class="form-select" style="width: 170px;">
+                  <option value="">全部班级</option>
+                </select>
+    <details class="submission-pop submission-date">
+      <summary><span id="compactScope">今天</span><span aria-hidden="true">⌄</span></summary>
+      <div class="submission-popover submission-date-options">
+        <div class="time-scope-group" id="timeScopeGroup">
+                  <button type="button" class="time-scope-btn active" data-scope="today">今天</button>
+                  <button type="button" class="time-scope-btn" data-scope="week">本周</button>
+                  <button type="button" class="time-scope-btn" data-scope="date">指定日期</button>
+                  <button type="button" class="time-scope-btn" data-scope="week_picker">指定周次</button>
+                  <button type="button" class="time-scope-btn" data-scope="custom">自定义</button>
+                  <button type="button" class="time-scope-btn" data-scope="all">全部</button>
+                </div>
+                <input type="date" id="filterDateInput" class="form-input" style="display: none; width: 145px; padding: 5px 8px;">
+                <input type="week" id="filterWeekInput" class="form-input" style="display: none; width: 160px; padding: 5px 8px;">
+                <div id="filterCustomRange" style="display: none; align-items: center; gap: 6px;">
+                  <input type="date" id="filterStartDate" class="form-input" style="width: 140px; padding: 5px 8px;">
+                  <span style="color: var(--text-muted); font-size: 12px;">至</span>
+                  <input type="date" id="filterEndDate" class="form-input" style="width: 140px; padding: 5px 8px;">
+                </div> <span id="timeRangeBadge" class="time-range-pill">今天</span>
+      </div>
+    </details>
+    <details class="submission-pop submission-filter">
+      <summary>筛选</summary>
+      <div class="submission-popover">
+        <div class="toolbar-filters"><label id="petClassSyncWrap" title="时间范围为“今天”时，切换班级自动同步到电子宠物系统" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; white-space: nowrap; padding: 0 4px;">
+                  <input type="checkbox" id="chkSyncPetClass" checked style="margin: 0; cursor: pointer;">
+                  <span>联动宠物</span>
+                </label>
+                <select id="filterRecordTypeSelect" class="form-select detail-only-ctrl" style="width: 135px;">
+                  <option value="">全部类型</option>
+                  <option value="file">文件作业</option>
+                  <option value="classroom">课堂学习单</option>
+                </select>
+                <select id="filterCheckStatusSelect" class="form-select detail-only-ctrl" style="width: 145px;">
+                  <option value="">全部检查状态</option>
+                  <option value="excellent">优秀</option>
+                  <option value="good">良好</option>
+                  <option value="passed">合格</option>
+                  <option value="needs_review">待修改/已打回</option>
+                  <option value="pending">待检查 / 待核对</option>
+              <option value="review_needed">只看待核对</option>
+                </select>
+                <select id="filterDeviceSelect" class="form-select detail-only-ctrl" style="width: 195px;" title="按学生机设备码筛选">
+                  <option value="">全部设备码</option>
+                </select>
+                <select id="summaryStatusFilter" class="form-select summary-only-ctrl" style="width: 130px; display: none;">
+                  <option value="all">全部状态</option>
+                  <option value="submitted">仅看已提交</option>
+                  <option value="unsubmitted">仅看未提交</option>
+                </select>
+                <input type="text" id="searchKeyword" class="form-input" placeholder="搜索学号、姓名、文件名或设备码..." style="width: 220px;">
+                <button type="button" class="btn btn-outline btn-sm" id="btnRefreshSubmissions">
+                  <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                  <span>刷新</span>
+                </button></div>
+        <label class="detail-only-ctrl submission-detail-columns"><input type="checkbox" id="submissionFullColumns"> 显示大小和设备</label>
+      </div>
+    </details>
+    <button type="button" class="btn btn-primary detail-only-ctrl" id="compactReview" aria-pressed="false" disabled>待核对</button>
+    <details class="submission-pop submission-more">
+      <summary aria-label="更多">···</summary>
+      <div class="submission-popover">
+        <div class="toolbar-actions">
+                <button type="button" class="btn btn-primary detail-only-ctrl" id="btnBatchRecheck" title="默认逐份识别课次；也可在旁边手动选课">
+                  <svg viewBox="0 0 24 24"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
+                  <span>批量批改</span>
+                </button>
+                <button type="button" class="btn btn-outline btn-sm detail-only-ctrl" id="gradingCourseToggle" aria-controls="gradingCourseInline" aria-expanded="false">批改课次：自动识别</button>
+                <button type="button" class="btn btn-outline" id="btnExportSummaryExcel">导出汇总 (.xlsx)</button>
+                <button type="button" class="btn btn-outline" id="btnExportZip">
+                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>打包 ZIP</span>
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm detail-only-ctrl" id="btnBatchDelete">
+                  <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  <span>批量清理</span>
+                </button>
+              </div>
         <div class="slim-status-strip">
           <div class="slim-status-left">
             <span style="font-size:12.5px; font-weight:600; color:var(--text-secondary);">批改策略</span>
@@ -116,89 +204,27 @@
             </button>
           </div>
         </div>
+      </div>
+    </details>
+  </div>
+  <div class="submission-snapshot detail-only-ctrl">
+    <span><span id="compactSubmittedLabel">已交</span> <strong id="compactSubmitted">…</strong></span>
+    <span>已批改 <strong id="compactProcessed">…</strong></span>
+    <span class="submission-course">批改课次：<strong id="compactCourse">逐份自动识别</strong> <button type="button" class="submission-link" id="compactCourseEdit" aria-controls="gradingCourseInline">修改</button></span>
+    <span id="compactCheckStatus" class="submission-automation">自动批改状态加载中</span>
+  </div>
+  <div id="gradingCourseInline" class="grading-course-inline" hidden>
+              <div class="grading-course-controls">
+                <label for="gradingCourseGrade">年级</label>
+                <select id="gradingCourseGrade" class="form-select" aria-label="筛选年级">
+                  <option value="六">六年级</option><option value="七">七年级</option><option value="八">八年级</option><option value="其他">其他</option>
+                </select>
+                <input id="gradingCourseSearch" class="form-input" type="search" placeholder="搜课名或课号" aria-label="搜索课次" autocomplete="off">
+                <select id="gradingCourseSelect" class="form-select" aria-label="指定课次"><option value="">逐份自动识别</option></select>
+                <button type="button" class="btn btn-outline btn-sm" id="gradingCourseReset">恢复自动</button>
+              </div></div>
+</div>
 
-        <!-- Filter & Action Toolbar -->
-        <div class="card toolbar-card">
-          <div class="toolbar-body">
-            <div class="toolbar-row">
-              <div class="toolbar-filters">
-                <select id="filterClassSelect" class="form-select" style="width: 170px;">
-                  <option value="">全部班级</option>
-                </select>
-                <label id="petClassSyncWrap" title="时间范围为“今天”时，切换班级自动同步到电子宠物系统" style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; white-space: nowrap; padding: 0 4px;">
-                  <input type="checkbox" id="chkSyncPetClass" checked style="margin: 0; cursor: pointer;">
-                  <span>联动宠物</span>
-                </label>
-                <select id="filterRecordTypeSelect" class="form-select detail-only-ctrl" style="width: 135px;">
-                  <option value="">全部类型</option>
-                  <option value="file">文件作业</option>
-                  <option value="classroom">课堂学习单</option>
-                </select>
-                <select id="filterCheckStatusSelect" class="form-select detail-only-ctrl" style="width: 145px;">
-                  <option value="">全部检查状态</option>
-                  <option value="plagiarism">疑似雷同/代交</option>
-                  <option value="exact_file">完全雷同</option>
-                  <option value="excellent">优秀</option>
-                  <option value="good">良好</option>
-                  <option value="passed">合格</option>
-                  <option value="needs_review">待修改/已打回</option>
-                  <option value="pending">待检查</option>
-                </select>
-                <select id="filterDeviceSelect" class="form-select detail-only-ctrl" style="width: 195px;" title="按学生机设备码筛选">
-                  <option value="">全部设备码</option>
-                </select>
-                <select id="summaryStatusFilter" class="form-select summary-only-ctrl" style="width: 130px; display: none;">
-                  <option value="all">全部状态</option>
-                  <option value="submitted">仅看已提交</option>
-                  <option value="unsubmitted">仅看未提交</option>
-                </select>
-                <input type="text" id="searchKeyword" class="form-input" placeholder="搜索学号、姓名、文件名或设备码..." style="width: 220px;">
-                <button type="button" class="btn btn-outline btn-sm" id="btnRefreshSubmissions">
-                  <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                  <span>刷新</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="toolbar-time-row">
-              <div class="toolbar-time-left">
-                <span style="font-size:12px; font-weight:500; color:var(--text-secondary);">时间范围</span>
-                <div class="time-scope-group" id="timeScopeGroup">
-                  <button type="button" class="time-scope-btn active" data-scope="today">今天</button>
-                  <button type="button" class="time-scope-btn" data-scope="week">本周</button>
-                  <button type="button" class="time-scope-btn" data-scope="date">指定日期</button>
-                  <button type="button" class="time-scope-btn" data-scope="week_picker">指定周次</button>
-                  <button type="button" class="time-scope-btn" data-scope="custom">自定义</button>
-                  <button type="button" class="time-scope-btn" data-scope="all">全部</button>
-                </div>
-                <input type="date" id="filterDateInput" class="form-input" style="display: none; width: 145px; padding: 5px 8px;">
-                <input type="week" id="filterWeekInput" class="form-input" style="display: none; width: 160px; padding: 5px 8px;">
-                <div id="filterCustomRange" style="display: none; align-items: center; gap: 6px;">
-                  <input type="date" id="filterStartDate" class="form-input" style="width: 140px; padding: 5px 8px;">
-                  <span style="color: var(--text-muted); font-size: 12px;">至</span>
-                  <input type="date" id="filterEndDate" class="form-input" style="width: 140px; padding: 5px 8px;">
-                </div>
-                <span id="timeRangeBadge" class="time-range-pill">今天</span>
-              </div>
-
-              <div class="toolbar-actions">
-                <button type="button" class="btn btn-primary detail-only-ctrl" id="btnBatchRecheck" title="按当前课次预设与 AI 设置批量批改当前筛选出的文件作业">
-                  <svg viewBox="0 0 24 24"><path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/></svg>
-                  <span>批量批改</span>
-                </button>
-                <button type="button" class="btn btn-outline" id="btnExportSummaryExcel">导出汇总 (.xlsx)</button>
-                <button type="button" class="btn btn-outline" id="btnExportZip">
-                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>打包 ZIP</span>
-                </button>
-                <button type="button" class="btn btn-outline-danger btn-sm detail-only-ctrl" id="btnBatchDelete">
-                  <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                  <span>批量清理</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
 
         <!-- Subview 1: Detail -->
         <div id="submissionsDetailView">
@@ -218,7 +244,7 @@
             </div>
           </div>
 
-          <!-- Missing Students Bar -->
+          <details id="compactMissing" hidden><summary>未交名单</summary>
           <div id="missingStudentsBox" class="missing-box" style="display: none;">
             <div style="flex: 1; min-width: 200px;">
               <strong id="missingClassLabel">未交学号:</strong>
@@ -230,17 +256,19 @@
             </div>
           </div>
 
+          </details>
+
           <!-- Submissions Table -->
-          <div class="table-wrapper">
+          <div class="table-wrapper submission-table">
             <table class="data-table">
               <thead>
                 <tr>
                   <th style="width: 105px;">班级</th>
                   <th style="width: 72px;">学号</th>
                   <th style="width: 88px;">姓名</th>
-                  <th>作业文件 / 课堂学习单</th>
+                  <th>作业</th>
                   <th style="width: 84px;">大小</th>
-                  <th style="width: 175px;">检查状态</th>
+                  <th style="width: 175px;">批改结果</th>
                   <th style="width: 145px;">提交时间</th>
                   <th style="width: 112px;">设备 / IP</th>
                   <th style="width: 175px; text-align: center;">操作</th>
@@ -312,7 +340,7 @@
         </div>
       </section>
 
-      <!-- Tab 3: Materials Management -->
+        <!-- Tab 3: Materials Management -->
       <section id="tabMaterials" class="tab-content" style="display: none;">
         <div class="page-header">
           <div>
@@ -320,7 +348,9 @@
           </div>
         </div>
 
-        <div class="card" style="margin-bottom: 18px;">
+        
+        
+          <div class="card" style="margin-bottom: 18px;">
           <div class="card-header">
             <div class="card-title">发布新资料</div>
           </div>
@@ -353,6 +383,11 @@
                 </div>
               </div>
 
+              <div class="form-group" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <label class="form-label" for="materialScope" style="margin:0">可见范围</label>
+                <select id="materialScope" class="form-select" style="width:144px"><option value="all">所有学生</option><option value="class">指定班级</option><option value="teacher">仅教师</option></select>
+                <select id="materialScopeClass" class="form-select" aria-label="班级" style="width:144px" hidden></select>
+              </div>
               <button type="submit" class="btn btn-primary" id="btnUploadMaterial">
                 <span id="btnUploadMaterialText">立即发布文件</span>
               </button>
@@ -373,7 +408,7 @@
                     <th>标题 / 文件名</th>
                     <th style="width: 110px;">文件大小</th>
                     <th style="width: 170px;">发布时间</th>
-                    <th style="width: 160px; text-align: center;">操作</th>
+                    <th style="width: 140px;">可见范围</th><th style="width: 230px; text-align: center;">操作</th>
                   </tr>
                 </thead>
                 <tbody id="materialsTableBody">
@@ -387,6 +422,34 @@
             </div>
           </div>
         </div>
+      <details class="assignment-legacy-materials" id="legacyPublishedFiles" hidden><summary>历史资料批次</summary><section id="tabAssignments" aria-label="历史资料批次" hidden>
+          <p id="assignmentStatus" class="assignment-status" role="status" aria-live="polite" hidden></p>
+          <form id="assignmentForm" class="card assignment-form">
+            <div class="assignment-form-grid">
+              <label class="form-label">班级<select class="form-select" id="assignmentClass" required></select></label>
+              <label class="form-label">批次名称<input class="form-input" id="assignmentTitle" maxlength="100" placeholder="课堂资料"></label>
+            </div>
+            <div class="assignment-actions">
+              <input type="file" id="assignmentInitialFiles" aria-label="选择要添加的文件" multiple required>
+              <button type="submit" class="btn btn-primary" id="assignmentAdd">添加文件</button>
+            </div>
+          </form>
+          <div class="assignment-workspace">
+            <div class="card assignment-list">
+              <h2>文件批次</h2>
+              <div id="assignmentList"></div>
+            </div>
+            <div class="card assignment-detail" id="assignmentDetail"></div>
+          </div>
+          <dialog id="assignmentPreview" class="assignment-dialog" aria-labelledby="assignmentPreviewTitle">
+            <h2 id="assignmentPreviewTitle">确认发文件</h2>
+            <div id="assignmentPreviewBody"></div>
+            <div class="assignment-actions">
+              <button type="button" class="btn btn-outline" id="assignmentPreviewCancel">返回修改</button>
+              <button type="button" class="btn btn-primary" id="assignmentPublish">确认发布</button>
+            </div>
+          </dialog>
+        </section></details>
       </section>
 
       <!-- Tab 4: Unified System Settings -->
@@ -430,6 +493,10 @@
                 </label>
               </div>
 
+              <details id="aiUsageDetails">
+                <summary>AI 渠道用量（近 7 天）</summary>
+                <div id="aiUsageSummary" style="margin:8px 0;overflow:auto"></div>
+              </details>
               <div id="aiChannelsList" class="ai-channels-grid"></div>
 
               <div id="aiTestResultsBox" class="ai-test-results" style="display:none;"></div>
@@ -441,19 +508,13 @@
         <div id="settingsSubPresets" class="settings-subtab-panel settings-stack" style="display:none;">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">自动检查行为与防抄袭开关</div>
+              <div class="card-title">自动批改与宠物激励</div>
             </div>
             <div class="card-body" style="display:flex; flex-direction:column; gap:10px;">
               <div class="switch-row">
                 <label class="switch-label">
                   <input type="checkbox" id="chkAutoCheckEnabled">
                   <span>学生提交作业时自动执行检查（关闭后仅静默收作业，可随时手动批量批改）</span>
-                </label>
-              </div>
-              <div class="switch-row">
-                <label class="switch-label">
-                  <input type="checkbox" id="chkAntiCopyEnabled">
-                  <span>防抄袭 / 同机代交检测（本地毫秒级对比同班雷同文件与同机多交，不消耗 AI 额度）</span>
                 </label>
               </div>
               <div class="switch-row">
@@ -473,7 +534,7 @@
 
           <div class="card">
             <div class="card-header">
-              <div class="card-title">课次预设与参考答案（已导入卫星课 64 课）</div>
+              <div class="card-title">课次预设与参考答案</div>
             </div>
             <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -488,8 +549,10 @@
 
               <div style="display:grid; grid-template-columns: 2fr 1fr; gap:12px;">
                 <div>
-                  <label class="form-label">本课作业要求 / AI 评分要点（选填）</label>
-                  <textarea id="lessonPromptInput" class="form-input" rows="3" placeholder="例如：程序需包含核心角色与交互逻辑，学习单需完成探究填空"></textarea>
+                  <label class="form-label" for="lessonPromptInput">学习单批改要求</label>
+                  <textarea id="lessonPromptInput" class="form-input" rows="3" placeholder="写参考答案或判分要点"></textarea>
+                  <label class="form-label" for="lessonProgramInput">程序批改要求（另填）</label>
+                  <textarea id="lessonProgramInput" class="form-input" rows="2" placeholder="例如：按下空格换造型，松开后恢复"></textarea>
                 </div>
                 <div>
                   <label class="form-label">本课限定文件格式（留空沿用全局）</label>
@@ -774,14 +837,25 @@
     <iframe id="crReplayFrame" class="cr-replay-frame" title="学生作答界面复盘"></iframe>
   </div>
 
+
   <script src="/vendor/jszip.min.js"></script>
   <script src="/vendor/docx-preview.min.js"></script>
   <script src="/vendor/scaffolding-min.js"></script>
   <script src="/vendor/scratchblocks.min.js"></script>
   <script src="/vendor/scratchblocks-translations.js"></script>
   <script src="/vendor/parse-sb3-blocks.browser.js"></script>
-  <script src="/js/teacher.js"></script>
+  <script src="/js/teacher.js?v=materials-acl1"></script>
   <script src="/js/teacher-designer.js"></script>
-  <script src="/js/teacher-classroom.js"></script>
+  <script src="/js/teacher-classroom.js?v=20261215g3"></script>
+  <script src="/js/teacher-assignments.js?v=materials-acl1"></script>
+<dialog id="materialPermissionDialog" class="assignment-dialog" aria-labelledby="materialPermissionTitle">
+  <h2 id="materialPermissionTitle">资料权限</h2><p id="materialPermissionFile"></p>
+  <label class="form-label">可见范围<select id="editMaterialScope" class="form-select"><option value="all">所有学生</option><option value="class">指定班级</option><option value="teacher">仅教师</option></select></label>
+  <select id="editMaterialClass" class="form-select" aria-label="班级" hidden></select>
+  <p id="materialLinkHelp" class="assignment-muted" hidden>把链接发给该班即可下载。请勿转发给其他班。</p>
+  <input id="materialReadonlyLink" class="form-input" aria-label="资料下载链接" readonly hidden>
+  <p id="materialPermissionNotice" role="status"></p>
+  <div class="assignment-actions"><button type="button" class="btn btn-outline" id="cancelMaterialPermission">关闭</button><button type="button" class="btn btn-outline" id="copyMaterialLink" hidden>复制下载链接</button><button type="button" class="btn btn-primary" id="saveMaterialPermission">保存权限</button></div>
+</dialog>
 </body>
 </html>

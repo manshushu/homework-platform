@@ -14,7 +14,6 @@ const {
 const auth = require('../utils/auth');
 const { buildStudentSummaryWorkbook } = require('../utils/summaryExcel');
 const homeworkChecker = require('../utils/homeworkChecker');
-const antiCopy = require('../utils/antiCopy');
 const db = require('../db');
 const sseHub = require('../utils/sseHub');
 const { notifyPetServer, notifyPetHomeworkStatus, notifyPetSwitchClass } = require('../utils/petSync');
@@ -121,6 +120,17 @@ function cleanupUploadedFiles(files) {
       }
     }
   }
+}
+
+
+// The classroom launch shortcut is not homework. Do not run grading or rewards for it.
+function isSubmissionEntryShortcut(file) {
+  const name = path.win32.basename(decodeOriginalName(file.originalname)).normalize('NFKC').trim();
+  if (/^(?:\d{1,3}(?:号)?[_. -]+)?交作业入口(?:\s*\(\d+\))?\.html?$/iu.test(name)) return true;
+  // Also catch byte-for-byte copies of the known shortcut if it was renamed.
+  if (file.size !== 2569 || !/\.html?$/iu.test(name)) return false;
+  return require('node:crypto').createHash('sha256').update(fs.readFileSync(file.path)).digest('hex') ===
+    'c1ed406584eb09905855c45051062025b04f1bf88f84f7a31e09e88ea7623da9';
 }
 
 // Multer storage for teacher materials
@@ -458,7 +468,8 @@ router.get('/submission-status', (req, res) => {
     }
     const todayRange = resolveDateRange(req.query, 'today');
     const status = db.getSingleSubmissionStatus(className, studentNo, todayRange);
-    res.json({ success: true, data: status });
+    res.set('Cache-Control','no-store');
+    res.json({ success: true, data: {...status,petEntryEnabled:Boolean(db.getHomeworkCheckConfig().sendPetEntryOnPass)} });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -530,9 +541,12 @@ router.get('/teacher/student-summary/export', auth.requireTeacherAuth, (req, res
 // -------------------------------------------------------------
 // Materials (Teacher upload & Student download)
 // -------------------------------------------------------------
+const materialPermissions = require('../utils/materialPermissions');
 router.get('/materials', (req, res) => {
   try {
-    const list = db.getMaterials();
+    const teacher=auth.isTeacherAuthenticated(req);
+    res.setHeader("Cache-Control","private, no-store");
+    const list=db.getMaterials().flatMap(item=>{const p=materialPermissions.get(item);return teacher||p.scope==="all"?[materialPermissions.dto(item,p,teacher)]:[];});
     res.json({ success: true, data: list });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -554,6 +568,8 @@ router.post('/materials', auth.requireTeacherAuth, uploadMaterialFields, (req, r
     if (uploadedFiles.length === 0) {
       return res.status(400).json({ success: false, message: '请选择要上传的文件' });
     }
+    const permission=materialPermissions.validate(req.body,true);
+    if(!permission){cleanupUploadedFiles(uploadedFiles);return res.status(400).json({success:false,message:'请选择有效的可见范围'});}
     const customTitle = (req.body.title || '').trim();
     const items = [];
 
@@ -563,8 +579,11 @@ router.post('/materials', auth.requireTeacherAuth, uploadMaterialFields, (req, r
       if (customTitle) {
         title = uploadedFiles.length === 1 ? customTitle : `${customTitle} - ${originalName}`;
       }
+      // Store access first: even an interrupted upload can never make a private row public.
+      const perFile=permission.scope==='class'?materialPermissions.validate(permission):permission;
+      if(perFile.scope!=='all')materialPermissions.put({stored_name:file.filename},perFile);
       const item = db.addMaterial(title, originalName, file.filename, file.path, file.size);
-      items.push(item);
+      items.push(materialPermissions.dto(item,perFile,true));
     }
 
     res.json({
@@ -583,7 +602,9 @@ router.post('/materials', auth.requireTeacherAuth, uploadMaterialFields, (req, r
 router.get('/materials/download/:id', (req, res) => {
   try {
     const item = db.getMaterialById(req.params.id);
-    if (!item || !fs.existsSync(item.file_path)) {
+    res.setHeader("Cache-Control","private, no-store");
+    res.setHeader("Referrer-Policy","no-referrer");
+    if (!item || !materialPermissions.allow(req,materialPermissions.get(item),auth.isTeacherAuthenticated(req)) || !fs.existsSync(item.file_path)) {
       return res.status(404).send('文件不存在或已被删除');
     }
     const encodedName = encodeURIComponent(item.original_name);
@@ -593,6 +614,18 @@ router.get('/materials/download/:id', (req, res) => {
   } catch (err) {
     res.status(500).send('下载异常: ' + err.message);
   }
+});
+
+router.patch('/materials/:id/permission',auth.requireTeacherAuth,(req,res)=>{
+  const item=db.getMaterialById(req.params.id);
+  if(!item)return res.status(404).json({success:false,message:'资料不存在'});
+  const p=materialPermissions.validate(req.body);
+  if(!p)return res.status(400).json({success:false,message:'请选择有效的可见范围'});
+  const prior=materialPermissions.get(item);
+  if(p.scope==='class'&&prior.scope==='class'&&prior.className===p.className&&prior.token)p.token=prior.token;
+  materialPermissions.put(item,p);
+  res.setHeader('Cache-Control','private, no-store');
+  return res.json({success:true,data:materialPermissions.dto(item,p,true)});
 });
 
 router.delete('/materials/:id', auth.requireTeacherAuth, (req, res) => {
@@ -623,8 +656,7 @@ router.get('/upload-policy', (req, res) => {
         autoUnlockPet: Boolean(checkCfg.autoUnlockPet),
         sendPetEntryOnPass: Boolean(checkCfg.sendPetEntryOnPass),
         autoMatchPreset: Boolean(autoMatchPreset),
-        activePresetName: activePreset ? activePreset.name : '',
-        lessonPrompt: (activePreset?.prompt || checkCfg.lessonPrompt || '').trim()
+        activePresetName: activePreset ? activePreset.name : ''
       }
     });
   } catch (err) {
@@ -880,6 +912,7 @@ router.put('/check-settings', auth.requireTeacherAuth, (req, res) => {
       allowedExts: incomingCheck.allowedExts !== undefined ? String(incomingCheck.allowedExts) : curCheck.allowedExts,
       minFileSize: incomingCheck.minFileSize !== undefined ? Math.max(0, Number(incomingCheck.minFileSize) || 100) : curCheck.minFileSize,
       aiEnabled: incomingCheck.aiEnabled !== undefined ? Boolean(incomingCheck.aiEnabled) : curCheck.aiEnabled,
+      evidenceGrading: incomingCheck.evidenceGrading !== undefined ? incomingCheck.evidenceGrading === true : Boolean(curCheck.evidenceGrading),
       aiProvider: incomingCheck.aiProvider !== undefined ? String(incomingCheck.aiProvider) : curCheck.aiProvider,
       aiEndpoint: incomingCheck.aiEndpoint !== undefined ? String(incomingCheck.aiEndpoint).trim() : curCheck.aiEndpoint,
       aiModel: incomingCheck.aiModel !== undefined ? String(incomingCheck.aiModel).trim() : curCheck.aiModel
@@ -930,6 +963,11 @@ router.put('/check-settings', auth.requireTeacherAuth, (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
+});
+
+router.get('/check-settings/ai-usage', auth.requireTeacherAuth, (req,res) => {
+  try {res.json({success:true,data:require('../utils/aiUsage').summary(req.query.days)});}
+  catch {res.status(500).json({success:false,message:'暂时无法读取 AI 用量'});}
 });
 
 router.post('/check-settings/test-ai', auth.requireTeacherAuth, async (req, res) => {
@@ -1142,7 +1180,7 @@ router.get('/submissions', auth.requireTeacherAuth, (req, res) => {
 });
 
 router.post('/submissions', handleSubmissionUpload, async (req, res) => {
-  const uploadedFiles = [
+  let uploadedFiles = [
     ...((req.files && req.files.files) || []),
     ...((req.files && req.files.file) || [])
   ];
@@ -1163,6 +1201,19 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
     if (!studentNo || isNaN(studentNo) || studentNo <= 0) {
       cleanupUploadedFiles(uploadedFiles);
       return res.status(400).json({ success: false, message: '请选择有效学号' });
+    }
+
+    const acceptedFiles = [], ignoredFiles = [];
+    for (const file of uploadedFiles) {
+      (isSubmissionEntryShortcut(file) ? ignoredFiles : acceptedFiles).push(file);
+    }
+    if (ignoredFiles.length) {
+      cleanupUploadedFiles(ignoredFiles);
+      uploadedFiles = acceptedFiles;
+      if (!uploadedFiles.length) {
+        // Neutral response. The web page clears the attempted selection without a notice.
+        return res.json({ success: true, silent: true, message: '', data: { files: [] } });
+      }
     }
 
     const { checkCfg, guardCfg, activePreset, autoMatchPreset, effectiveAllowedExts } = getEffectiveCheckContext();
@@ -1198,11 +1249,6 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
     const now = new Date();
     const submittedAt = formatLocalDateTime(now);
     const tsTag = formatTimestampForFilename(now);
-    const antiCopyEnabled = checkCfg.antiCopyEnabled !== false;
-    const sameClassTodayPeers = antiCopyEnabled
-      ? db.getSameClassTodaySubmissionsForAntiCopy(className, submittedAt.slice(0, 10))
-      : [];
-    const teacherMaterials = antiCopyEnabled ? db.getMaterialsWithPaths() : [];
     const savedFiles = [];
 
     for (const file of uploadedFiles) {
@@ -1233,7 +1279,6 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
         }
       }
 
-      const fileHash = antiCopy.computeFileSha256(finalFilePath);
       const result = db.saveOrUpdateSubmission({
         className,
         studentNo,
@@ -1245,41 +1290,15 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
         fileSize: file.size,
         ipAddress,
         submittedAt,
-        fileHash,
         deviceId
       });
-
-      let antiCopyResult = { flagged: false, plagiarismFlag: '', severity: 'none', shouldHoldPet: false, plagiarismDetail: null };
-      if (antiCopyEnabled) {
-        antiCopyResult = antiCopy.checkSubmissionAntiCopy({
-          submission: {
-            id: result.id,
-            class_name: className,
-            student_no: studentNo,
-            student_name: studentName,
-            original_name: cleanOriginalName,
-            file_path: finalFilePath,
-            file_size: file.size,
-            file_hash: fileHash,
-            device_id: deviceId,
-            submitted_at: submittedAt
-          },
-          peers: sameClassTodayPeers,
-          materials: teacherMaterials
-        });
-        if (antiCopyResult.flagged) {
-          db.updateSubmissionPlagiarism(result.id, {
-            plagiarismFlag: antiCopyResult.plagiarismFlag,
-            plagiarismDetail: antiCopyResult.plagiarismDetail
-          });
-        }
-      }
 
       let checkInfo = null;
       if (checkCfg.enabled) {
         checkInfo = await homeworkChecker.checkSubmission({
           filePath: finalFilePath,
           originalName: cleanOriginalName,
+          className,
           config: checkCfg,
           preset: activePreset,
           allPresets: allPresetsForCheck,
@@ -1300,9 +1319,6 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
         storedName: finalStoredName,
         fileSize: file.size,
         isUpdate: false,
-        plagiarismFlag: antiCopyResult.plagiarismFlag,
-        shouldHoldPet: Boolean(antiCopyResult.shouldHoldPet),
-        antiCopySeverity: antiCopyResult.severity || 'none',
         checkStatus: checkInfo ? checkInfo.status : 'pending',
         checkSource: checkInfo ? checkInfo.source : '',
         checkScore: checkInfo ? checkInfo.score : 0,
@@ -1314,11 +1330,12 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
     let petSyncResult = null;
     if (checkCfg.enabled) {
       const hasRevision = savedFiles.some((f) => f.checkStatus === 'needs_revision');
+      const hasPending = savedFiles.some((f) => f.checkStatus === 'pending');
       const hasExcellent = savedFiles.some((f) => f.checkStatus === 'excellent');
       const hasGood = savedFiles.some((f) => f.checkStatus === 'good');
       const batchStatus = hasRevision
         ? 'needs_revision'
-        : (hasExcellent ? 'excellent' : (hasGood ? 'good' : 'passed'));
+        : (hasPending ? 'pending' : (hasExcellent ? 'excellent' : (hasGood ? 'good' : 'passed')));
       const repFile = savedFiles.find((f) => f.checkStatus === batchStatus) || savedFiles[0];
       checkSummary = {
         status: batchStatus,
@@ -1357,6 +1374,8 @@ router.post('/submissions', handleSubmissionUpload, async (req, res) => {
         msg = `👍 作业提交成功并获评「良好」！${checkSummary.feedback}${checkCfg.autoUnlockPet ? ' 小宠物已开放自由活动！' : ''}${petEntryHint}`;
       } else if (checkSummary.status === 'passed') {
         msg = `✅ 作业提交成功且自动检查「合格」！${checkSummary.feedback}${checkCfg.autoUnlockPet ? ' 小宠物已开放自由活动！' : ''}${petEntryHint}`;
+      } else if (checkSummary.status === 'pending') {
+        msg = '作业已收到，等待核对，暂不扣分。';
       } else if (checkSummary.status === 'needs_revision') {
         msg = `⚠️ 作业已收到，但自动检查提示「待修改」：${checkSummary.feedback}（请修改完善后重新提交）`;
       }
@@ -1495,18 +1514,6 @@ router.post('/submissions/:id/review', auth.requireTeacherAuth, async (req, res)
       checkDetail: { reviewedByTeacher: true, previousStatus: item.check_status || 'pending' }
     });
 
-    if (['passed', 'good', 'excellent'].includes(status) && item.plagiarism_flag) {
-      let prevPlag = {};
-      try { prevPlag = item.plagiarism_detail ? JSON.parse(item.plagiarism_detail) : {}; } catch (e) {}
-      updated = db.updateSubmissionPlagiarism(item.id, {
-        plagiarismFlag: '',
-        plagiarismDetail: {
-          ...prevPlag,
-          resolvedByTeacher: true,
-          previousFlag: item.plagiarism_flag
-        }
-      });
-    }
 
     const checkCfg = db.getHomeworkCheckConfig();
     const petSync = await notifyPetHomeworkStatus({
@@ -1549,16 +1556,29 @@ router.post('/submissions/:id/recheck', auth.requireTeacherAuth, async (req, res
     if (!item || !item.file_path || !fs.existsSync(item.file_path)) {
       return res.status(404).json({ success: false, message: '作业文件不存在，无法重新检查' });
     }
-    const { checkCfg, activePreset, autoMatchPreset } = getEffectiveCheckContext();
-    const allPresetsForCheck = (!activePreset && autoMatchPreset) ? db.getLessonPresets() : null;
+    const presetId = req.body?.presetId == null || req.body.presetId === '' ? null : Number(req.body.presetId);
+    if (presetId !== null && (!Number.isSafeInteger(presetId) || presetId < 1)) {
+      return res.status(400).json({ success: false, message: '课次无效。' });
+    }
+    const preset = presetId === null ? null : db.getLessonPresetById(presetId);
+    if (presetId !== null && !preset) return res.status(404).json({ success: false, message: '这个课次已删除，请重新选择。' });
+    const keepTeacherReview = req.body?.keepTeacherReview === true;
+    if (keepTeacherReview && item.check_source === 'teacher') {
+      return res.status(409).json({ success: false, skipped: true, message: '已有人工作业评定，保留原结果。' });
+    }
+    const { checkCfg } = getEffectiveCheckContext();
     const checkInfo = await homeworkChecker.checkSubmission({
       filePath: item.file_path,
       originalName: item.original_name,
+      className: item.class_name,
       config: checkCfg,
-      preset: activePreset,
-      allPresets: allPresetsForCheck,
-      autoMatchPreset
+      preset,
+      allPresets: preset ? null : db.getLessonPresets(),
+      autoMatchPreset: !preset
     });
+    if (keepTeacherReview && db.getSubmissionById(item.id)?.check_source === 'teacher') {
+      return res.status(409).json({ success: false, skipped: true, message: '已有人工作业评定，保留原结果。' });
+    }
     const updated = db.updateSubmissionCheck(item.id, {
       checkStatus: checkInfo.status,
       checkSource: checkInfo.source,

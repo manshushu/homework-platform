@@ -220,7 +220,10 @@ function initSchema() {
     ['file_hash', "TEXT DEFAULT ''"],
     ['device_id', "TEXT DEFAULT ''"],
     ['plagiarism_flag', "TEXT DEFAULT ''"],
-    ['plagiarism_detail', "TEXT DEFAULT ''"]
+    ['plagiarism_detail', "TEXT DEFAULT ''"],
+    ['assignment_id', 'INTEGER DEFAULT NULL'],
+    ['assignment_preset_id', 'INTEGER DEFAULT NULL'],
+    ['assignment_title', "TEXT DEFAULT ''"]
   ];
   for (const [colName, colDef] of missingCols) {
     if (!subCols.includes(colName)) {
@@ -258,7 +261,7 @@ function initSchema() {
     `);
   }
 
-  seedRosterIfEmpty();
+  if(process.env.HOMEWORK_PREVIEW!=='1')seedRosterIfEmpty();
 }
 
 initSchema();
@@ -920,7 +923,8 @@ const dbOperations = {
         COALESCE(sub.file_hash, '') AS file_hash,
         COALESCE(sub.device_id, '') AS device_id,
         COALESCE(sub.plagiarism_flag, '') AS plagiarism_flag,
-        COALESCE(sub.plagiarism_detail, '') AS plagiarism_detail
+        COALESCE(sub.plagiarism_detail, '') AS plagiarism_detail,
+        sub.assignment_id, sub.assignment_preset_id, COALESCE(sub.assignment_title, '') AS assignment_title
       FROM submissions sub
       LEFT JOIN students st ON st.class_name = sub.class_name AND st.student_no = sub.student_no
     `;
@@ -1099,11 +1103,11 @@ const dbOperations = {
       ORDER BY sub.id ASC
     `).all(cleanClass, `${day} 00:00:00`, `${day} 23:59:59`);
   },
-  saveOrUpdateSubmission({ className, studentNo, studentName, note, originalName, storedName, filePath, fileSize, ipAddress, submittedAt, fileHash = '', deviceId = '' }) {
+  saveOrUpdateSubmission({ className, studentNo, studentName, note, originalName, storedName, filePath, fileSize, ipAddress, submittedAt, fileHash = '', deviceId = '', assignmentId = null, assignmentPresetId = null, assignmentTitle = '' }) {
     const ts = submittedAt || formatLocalDateTime(new Date());
     const insertStmt = db.prepare(`
-      INSERT INTO submissions (class_name, student_no, student_name, note, original_name, stored_name, file_path, file_size, ip_address, submitted_at, updated_at, file_hash, device_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO submissions (class_name, student_no, student_name, note, original_name, stored_name, file_path, file_size, ip_address, submitted_at, updated_at, file_hash, device_id, assignment_id, assignment_preset_id, assignment_title)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const res = insertStmt.run(
       className,
@@ -1118,7 +1122,8 @@ const dbOperations = {
       ts,
       ts,
       String(fileHash || ''),
-      String(deviceId || '')
+      String(deviceId || ''),
+      assignmentId, assignmentPresetId, String(assignmentTitle || '')
     );
     return { id: res.lastInsertRowid, isUpdate: false, submittedAt: ts };
   },

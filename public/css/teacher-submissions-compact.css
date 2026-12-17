@@ -1,0 +1,49 @@
+#tabSubmissions .submission-compact { overflow: visible; margin-bottom: 12px; }
+#tabSubmissions .submission-toolbar { display:flex; align-items:center; gap:9px; padding:14px 16px; flex-wrap:wrap; }
+#tabSubmissions .submission-toolbar > .form-select,
+#tabSubmissions .submission-toolbar > .btn,
+#tabSubmissions .submission-pop > summary { min-height:38px; }
+#tabSubmissions .submission-pop { position:relative; }
+#tabSubmissions .submission-pop > summary { display:flex; align-items:center; justify-content:center; gap:8px; list-style:none; cursor:pointer; border:1px solid var(--border-strong); padding:0 12px; border-radius:var(--radius-sm); white-space:nowrap; background:white; color:var(--text-primary); font-size:13px; }
+#tabSubmissions .submission-pop > summary::-webkit-details-marker { display:none; }
+#tabSubmissions .submission-pop[open] > summary { background:var(--accent-soft); border-color:var(--accent-border); }
+#tabSubmissions .submission-popover { position:absolute; z-index:8; top:calc(100% + 6px); left:0; width:min(380px,calc(100vw - 48px)); padding:12px; border:1px solid var(--border-strong); border-radius:var(--radius-md); background:var(--bg-surface); box-shadow:var(--shadow-lg); }
+#tabSubmissions .submission-more .submission-popover { left:auto; right:0; width:min(420px,calc(100vw - 40px)); }
+#tabSubmissions .submission-popover .toolbar-actions, #tabSubmissions .submission-popover .toolbar-filters, #tabSubmissions .submission-date-options { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:8px; }
+#tabSubmissions .submission-popover .slim-status-strip { margin:11px 0 0; padding:9px 0 0; border-top:1px solid var(--border); background:transparent; }
+#tabSubmissions .submission-popover .slim-status-left, #tabSubmissions .submission-popover .slim-status-right { flex-wrap:wrap; }
+#tabSubmissions .submission-popover .time-scope-group { display:flex; flex-wrap:wrap; }
+#tabSubmissions .submission-snapshot { display:flex; gap:8px 16px; align-items:center; flex-wrap:wrap; padding:10px 16px; min-height:44px; border-top:1px solid #e5e9f0; background:#f9fbfe; border-radius:0 0 var(--radius-md) var(--radius-md); color:#526479; font-size:13px; }
+#tabSubmissions .submission-snapshot > span { min-width:0; }
+#tabSubmissions .submission-snapshot strong { color:#243954; font-weight:700; }
+#tabSubmissions .submission-course { overflow-wrap:anywhere; }
+#tabSubmissions .submission-automation { margin-left:auto; white-space:nowrap; }
+#tabSubmissions .submission-automation[data-on="true"]::before { content:""; width:7px; height:7px; margin-right:5px; display:inline-block; border-radius:50%; background:#299e70; }
+#tabSubmissions .submission-link { border:0; background:none; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; padding:3px; text-decoration:none; }
+#tabSubmissions .submission-link:hover { text-decoration:underline; }
+#tabSubmissions #compactReview { margin-left:auto; }
+#tabSubmissions .submission-detail-columns { display:block; margin-top:8px; color:var(--text-secondary); }
+#tabSubmissions .submission-review-reason { display:block; color:#785923; margin-top:3px; font-size:12px; line-height:1.35; }
+#tabSubmissions .submission-kind { color:var(--text-secondary); font-size:12px; margin-top:2px; }
+#submissionsDetailView > .stats-row { display:none; }
+#submissionsDetailView #compactMissing { margin-bottom:8px; }
+#submissionsDetailView #compactMissing > summary { width:max-content; cursor:pointer; color:var(--text-secondary); font-size:13px; }
+#submissionsDetailView .submission-table td.grading-result-cell { white-space:normal; }
+#submissionsDetailView .submission-table td[colspan] { display:table-cell !important; }
+#submissionsDetailView:not(.compact-full-columns) .submission-table :is(th,td):is(:nth-child(5),:nth-child(8)) { display:none; }
+#submissionsDetailView.compact-one-class:not(.compact-full-columns) .submission-table :is(th,td):first-child:not([colspan]) { display:none; }
+#submissionsDetailView:not(.compact-full-columns) .submission-table th:last-child { width:124px !important; }
+#submissionsDetailView .submission-row-menu { display:inline-block; vertical-align:middle; white-space:normal; }
+#submissionsDetailView .submission-row-menu > summary { cursor:pointer; list-style:none; padding:0 6px; font-size:17px; }
+#submissionsDetailView .submission-row-menu > summary::-webkit-details-marker { display:none; }
+#submissionsDetailView .submission-row-menu[open] { display:block; margin-top:2px; }
+#submissionsDetailView .submission-row-menu .btn { margin:1px 0 !important; }
+#tabSubmissions #gradingCourseInline:not([hidden]) { margin:8px 12px; }
+@media(max-width:740px){#tabSubmissions .submission-popover{position:fixed;top:auto;left:12px;right:12px;width:auto;max-width:none;} #tabSubmissions .submission-more .submission-popover{left:12px;right:12px;width:auto;} #tabSubmissions .submission-automation{margin-left:0;}}
+/* More menu: allow status controls and summary text to wrap in the card. */
+#tabSubmissions .submission-more .slim-status-strip { padding:9px 8px 4px; gap:6px; }
+#tabSubmissions .submission-more .slim-status-left,
+#tabSubmissions .submission-more .slim-status-right { flex:1 1 100%; min-width:0; max-width:100%; gap:6px 8px; }
+#tabSubmissions .submission-more .quick-switch-pill,
+#tabSubmissions .submission-more #btnGoToSettings { min-width:0; max-width:100%; white-space:normal; }
+#tabSubmissions .submission-more #checkSettingsSummaryPill { min-width:0; max-width:100%; height:auto; white-space:normal; overflow-wrap:anywhere; }

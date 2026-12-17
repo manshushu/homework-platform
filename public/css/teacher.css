@@ -1817,3 +1817,13 @@ textarea.form-input {
     border-bottom: 1px solid var(--border);
   }
 }
+
+/* Course choice lives in the same card system as the assignment toolbar. */
+.grading-course-inline[hidden] { display: none; }
+.grading-course-inline { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+.grading-course-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grading-course-controls label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.grading-course-controls .form-select, .grading-course-controls .form-input { width: auto; min-width: 110px; }
+#gradingCourseSearch { flex: 0 1 165px; }
+#gradingCourseSelect { flex: 1 1 185px; min-width: 0; }
+#gradingCourseToggle { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

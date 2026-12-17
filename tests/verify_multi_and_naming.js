@@ -3,6 +3,7 @@ const path = require('path');
 const http = require('http');
 const AdmZip = require('adm-zip');
 
+process.env.STORAGE_DIR = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'hw-multi-'));
 process.env.PORT = '3898';
 require('../server/index');
 const auth = require('../server/utils/auth');
@@ -204,6 +205,9 @@ async function runTests() {
         { name: 'files', filename: '实验报告.docx', content: Buffer.from('DOCX_DATA') }
       ]
     );
+    const duringCooldown = await request('POST', '/api/submissions', { headers: sub2.headers, body: sub2.body });
+    assert(duringCooldown.statusCode >= 400, '默认提交冷却能阻止紧接着的第二次上传');
+    db.setUploadGuardConfig({ cooldownSeconds: 0 }); // Test repeated submission only in the isolated fixture.
     const subRes2 = await request('POST', '/api/submissions', { headers: sub2.headers, body: sub2.body });
     assert(subRes2.statusCode === 200 && subRes2.json.success && subRes2.json.data.files.length === 3, '学生一次上传 3 个文件成功');
 

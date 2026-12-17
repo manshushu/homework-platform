@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 
-const COOKIE_NAME = 'hp_teacher_session';
+const COOKIE_NAME = process.env.HOMEWORK_PREVIEW==='1' ? 'hp_preview_teacher_session' : 'hp_teacher_session';
 const DEFAULT_PASSWORD = '888888';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
