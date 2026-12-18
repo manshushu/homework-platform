@@ -1,15 +1,25 @@
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { once } = require('events');
 const { DatabaseSync } = require('node:sqlite');
 
-const PORT = 3198;
-const MOCK_AI_PORT = 3298;
-const MOCK_PET_PORT = 3299;
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+let PORT = 0;
+let MOCK_AI_PORT = 0;
+let MOCK_PET_PORT = 0;
+let BASE_URL = '';
+
+async function getFreePort() {
+  const s = net.createServer().listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const p = s.address().port;
+  await new Promise((resolve) => s.close(resolve));
+  return p;
+}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -85,8 +95,12 @@ async function run() {
     });
   });
 
-  await new Promise((r) => mockPetServer.listen(MOCK_PET_PORT, '127.0.0.1', r));
-  await new Promise((r) => mockAiServer.listen(MOCK_AI_PORT, '127.0.0.1', r));
+  PORT = await getFreePort();
+  BASE_URL = `http://127.0.0.1:${PORT}`;
+  await new Promise((r) => mockPetServer.listen(0, '127.0.0.1', r));
+  MOCK_PET_PORT = mockPetServer.address().port;
+  await new Promise((r) => mockAiServer.listen(0, '127.0.0.1', r));
+  MOCK_AI_PORT = mockAiServer.address().port;
 
   const tmpStorage = fs.mkdtempSync(path.join(os.tmpdir(), 'hw-classroom-v2-'));
   const seedDir = path.join(tmpStorage, 'worksheet_seeds');

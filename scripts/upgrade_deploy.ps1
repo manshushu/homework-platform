@@ -14,7 +14,8 @@ function Test-IsAdmin {
 }
 
 function Stop-PlatformProcesses {
-    Write-Host '[2/6] 正在停止旧服务与占用 3000 端口的进程...' -ForegroundColor Yellow
+    param([string]$AppDir = '')
+    Write-Host '[2/6] 正在停止旧服务与旧进程...' -ForegroundColor Yellow
     try {
         $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
         if ($task) {
@@ -23,21 +24,14 @@ function Stop-PlatformProcesses {
     } catch {}
 
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($_.CommandLine -and $_.CommandLine -like '*run_service.ps1*') {
+        if ($_.CommandLine -and $_.CommandLine -like '*run_service.ps1*' -and (-not $AppDir -or $_.CommandLine -like "*$AppDir*")) {
             Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
         }
     }
 
     Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($_.CommandLine -and $_.CommandLine -like '*server*index.js*') {
+        if ($_.CommandLine -and $_.CommandLine -like '*server*index.js*' -and (-not $AppDir -or $_.CommandLine -like "*$AppDir*")) {
             Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-        }
-    }
-
-    $tcpPids = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
-    foreach ($procId in $tcpPids) {
-        if ($procId -and $procId -ne 0) {
-            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
         }
     }
 
@@ -83,7 +77,7 @@ $TargetDir = (Resolve-Path $TargetDir).Path
 Write-Host "  ✔ 目标部署目录: $TargetDir" -ForegroundColor Green
 
 # 2. Stop old services
-Stop-PlatformProcesses
+Stop-PlatformProcesses -AppDir $TargetDir
 
 # 3. Backup existing database
 Write-Host '[3/6] 正在备份现有数据库与配置...' -ForegroundColor Yellow

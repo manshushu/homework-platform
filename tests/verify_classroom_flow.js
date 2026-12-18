@@ -18,10 +18,12 @@ async function getFreePort() {
   return p;
 }
 
-const L14_DOCX = 'C:/Users/mann/Desktop/上课/01_七年级人工智能/第二单元_智能语音技术/第14课_探秘语义分析分词算法/分词算法_学习单_v01.docx';
-const L14_HTML = 'C:/Users/mann/Desktop/上课/01_七年级人工智能/第二单元_智能语音技术/第14课_探秘语义分析分词算法/分词算法_学生网页_v01.html';
-const L15_DOCX = 'C:/Users/mann/Desktop/上课/01_七年级人工智能/第二单元_智能语音技术/第15课_探秘语义分析技术/语义分析_学习单_v01.docx';
-const L15_HTML = 'C:/Users/mann/Desktop/上课/01_七年级人工智能/第二单元_智能语音技术/第15课_探秘语义分析技术/语义分析_学生网页_v01.html';
+const L14_DIR = process.env.L14_SOURCE || '';
+const L15_DIR = process.env.L15_SOURCE || '';
+const L14_DOCX = L14_DIR ? path.join(L14_DIR, '分词算法_学习单_v01.docx') : '';
+const L14_HTML = L14_DIR ? path.join(L14_DIR, '分词算法_学生网页_v01.html') : '';
+const L15_DOCX = L15_DIR ? path.join(L15_DIR, '语义分析_学习单_v01.docx') : '';
+const L15_HTML = L15_DIR ? path.join(L15_DIR, '语义分析_学生网页_v01.html') : '';
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));

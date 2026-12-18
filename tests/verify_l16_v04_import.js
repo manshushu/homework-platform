@@ -112,17 +112,21 @@ const ansChoices = ansParsed.activities.flatMap((a) => a.items).filter((i) => i.
 assert.deepEqual(ansChoices.map((c) => c.correctValue), ['B', 'A']);
 
 // 3. Live multipart /api/classroom/templates/from-files check using temp STORAGE_DIR
-const PORT = 32179;
-const base = `http://127.0.0.1:${PORT}`;
+const net = require('node:net');
+const { once } = require('node:events');
+let base = '';
 const root = path.join(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hw-l16-v04-'));
-const cp = spawn(process.execPath, [path.join(root, 'server/index.js')], {
-  cwd: root,
-  env: { ...process.env, PORT: String(PORT), STORAGE_DIR: tmp },
-  stdio: ['ignore', 'ignore', 'pipe']
-});
+let cp;
 let err = '';
-cp.stderr.on('data', (x) => { err += x.toString(); });
+
+async function getFreePort() {
+  const s = net.createServer().listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const p = s.address().port;
+  await new Promise((resolve) => s.close(resolve));
+  return p;
+}
 
 async function waitReady() {
   for (let i = 0; i < 45; i++) {
@@ -134,6 +138,14 @@ async function waitReady() {
 }
 
 (async () => {
+  const port = await getFreePort();
+  base = `http://127.0.0.1:${port}`;
+  cp = spawn(process.execPath, [path.join(root, 'server/index.js')], {
+    cwd: root,
+    env: { ...process.env, PORT: String(port), STORAGE_DIR: tmp },
+    stdio: ['ignore', 'ignore', 'pipe']
+  });
+  cp.stderr.on('data', (x) => { err += x.toString(); });
   await waitReady();
   const login = await fetch(`${base}/api/teacher/login`, {
     method: 'POST',
@@ -162,8 +174,10 @@ async function waitReady() {
   console.error(e.message, err);
   process.exitCode = 1;
 }).finally(() => {
-  cp.once('exit', () => {
-    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
-  });
-  cp.kill();
+  if (cp) {
+    cp.once('exit', () => {
+      try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+    });
+    cp.kill();
+  }
 });
