@@ -2,6 +2,19 @@
 
 本项目为中小学课堂作业收发平台，以下记录各版本的主要功能与改动。
 
+## [v1.6.0] - 2026-12-18
+
+### 架构解耦与安全加固
+- **安全与运维防线加固**：
+  - `server/utils/auth.js` 与 `server/routes/api.js` 新增按客户端 IP 的教师登录防爆破限流（10 分钟内失败 5 次锁定 5 分钟并返回 `429`）。
+  - `server/index.js` 将全局 JSON/表单请求体上限收紧至 `10mb` 并正确透传 `413` 状态码；`server/utils/antiCopy.js` 为 `materialHashCache` 增加容量上限防止常驻内存增长。
+  - `scripts/build_update_pack.ps1` 排除 `roster.json`、`*.bak*` 与 `_backup_*`；`scripts/run_service.ps1` 收紧孤儿进程清理条件至当前项目路径。
+- **课例内容与平台源码主干解耦**：
+  - 移除源码主干中的 `server/data/worksheets/` 与 `server/pilot/`，改为通过 `storage/worksheet_seeds/` 与 `server/utils/pilotAssets.js`（默认 `storage/references/pilot/`）加载。
+  - 更新 `tests/verify_classroom_flow.js` 与 `tests/verify_classroom_v2.js` 使用自包含临时测试夹具。
+- **核心批改模块拆解**：将 `server/utils/homeworkChecker.js` 拆分为 `server/utils/grading/` 下的 `fileExtractor.js`、`aiPool.js`、`presetMatcher.js`、`uploadGuard.js`、`classroomGrader.js` 5 个高内聚子模块。
+- **一键安全发布脚本**：新增 `scripts/deploy_home_win.ps1`，固化工作区洁净检查、`npm test` 门禁、纯跟踪文件打包、远端备份、模块自检与 `/api/info` 验收流程。
+
 ## [v1.5.0] - 2026-12-18
 
 ### 新增与优化

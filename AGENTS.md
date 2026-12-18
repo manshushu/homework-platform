@@ -6,9 +6,9 @@
 - `server/index.js`：服务入口，默认监听 `3000`（支持 `PORT`），负责教师端鉴权保护（`/teacher` 与 `/js/teacher*.js`）、`/classroom-apps` HTML 适配器注入及路由挂载。
 - `server/db.js`、`server/classroomDb.js`：主库与课堂学习单数据层；运行时数据在 `storage/`（`homework_platform.db`、`materials/`、`submissions/`、`worksheets/`、`references/`），`storage_exp/` 为实验库。
 - `server/routes/`：`api.js`（作业、资料、统计、批改）、`classroom.js`（课堂互动、学习单、SSE）与 `assignments.js`（任务与附件分发）。
-- `server/utils/`：`homeworkChecker.js`、`antiCopy.js`、`petSync.js`（对接电子宠物 `3001` 端口）、`docxWorksheetParser.js`、`htmlEmbedInjector.js`、`classroomAggregator.js`、`stageAttainment.js`、`stageReviewStore.js`、`auth.js`、`classroomAuth.js`、`sseHub.js`、`summaryExcel.js`。
+- `server/utils/`：`homeworkChecker.js`、`grading/`（`fileExtractor.js`、`aiPool.js`、`presetMatcher.js`、`uploadGuard.js`、`classroomGrader.js`）、`pilotAssets.js`、`antiCopy.js`、`petSync.js`（对接电子宠物 `3001` 端口）、`docxWorksheetParser.js`、`htmlEmbedInjector.js`、`classroomAggregator.js`、`stageAttainment.js`、`stageReviewStore.js`、`auth.js`、`classroomAuth.js`、`sseHub.js`、`summaryExcel.js`。
 - `public/`：`index.html`（学生端）、`teacher.html` / `teacher-login.html`（教师端）、`worksheet.html`（学习单），以及 `js/`、`css/`、`vendor/`。
-- `scripts/`：启动、服务管理、升级部署、打包、数据导入及测试脚本（`run_tests.js`、`build_update_pack.ps1`、`upgrade_deploy.ps1`、`manage_service.ps1`、`Launcher.cs`、`UpgradeLauncher.cs`）。
+- `scripts/`：启动、服务管理、升级部署、打包、数据导入及测试脚本（`deploy_home_win.ps1`、`run_tests.js`、`build_update_pack.ps1`、`upgrade_deploy.ps1`、`manage_service.ps1`、`Launcher.cs`、`UpgradeLauncher.cs`）。
 - `tests/`：独立自动化验证脚本 `verify_*.js`。
 
 ## 常用命令
@@ -16,6 +16,7 @@
 - 本地访问：学生端 `http://localhost:3000`，教师端 `http://localhost:3000/teacher`。
 - 全量回归：`npm test`（顺序运行所有 `tests/verify_*.js`，缺外部素材时自动 `SKIP`）。
 - 单项验证：直接执行 `node tests/verify_<模块>.js`。
+- 一键发布到 `home-win`：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy_home_win.ps1`（支持 `-DryRun`、`-SyncPilotAssets`）。
 
 ## 关键约束与避坑
 - **保护真实数据**：严禁修改或清空 `storage/` 下的真实数据库与学生提交文件；调试实验优先使用 `tests/` 脚本或 `storage_exp/`。
