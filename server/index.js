@@ -34,25 +34,17 @@ app.get('/teacher-login.html', (req, res) => {
   return res.sendFile(path.join(__dirname, '..', 'public', 'teacher-login.html'));
 });
 
-app.get('/js/teacher.js', (req, res) => {
+app.get(/^\/js\/(teacher(?:-[a-z0-9-]+)?\.js)$/i, (req, res, next) => {
   if (!auth.isTeacherAuthenticated(req)) {
     return res.status(401).type('application/javascript').send('// auth required');
   }
-  return res.sendFile(path.join(__dirname, '..', 'public', 'js', 'teacher.js'));
-});
-
-app.get('/js/teacher-classroom.js', (req, res) => {
-  if (!auth.isTeacherAuthenticated(req)) {
-    return res.status(401).type('application/javascript').send('// auth required');
+  const fileName = path.basename(req.params[0]);
+  const fullPath = path.join(__dirname, '..', 'public', 'js', fileName);
+  if (!fs.existsSync(fullPath)) {
+    return next();
   }
-  return res.sendFile(path.join(__dirname, '..', 'public', 'js', 'teacher-classroom.js'));
-});
-
-app.get('/js/teacher-designer.js', (req, res) => {
-  if (!auth.isTeacherAuthenticated(req)) {
-    return res.status(401).type('application/javascript').send('// auth required');
-  }
-  return res.sendFile(path.join(__dirname, '..', 'public', 'js', 'teacher-designer.js'));
+  res.setHeader('Cache-Control', 'no-store');
+  return res.sendFile(fullPath);
 });
 
 // Static assets
