@@ -2,6 +2,14 @@
 
 本项目为中小学课堂作业收发平台，以下记录各版本的主要功能与改动。
 
+## [v1.8.0] - 2026-12-18
+
+### 课堂学习单全链路拆分与运维收尾
+- **课堂后端路由拆分**：将 `server/routes/classroom.js` 拆分为 `server/routes/classroom/` 下的 `helpers.js`、`studentFlow.js`、`templates.js`、`batches.js` 4 个高内聚子模块，原入口精简为薄聚合路由。
+- **教师端课堂看板拆分**：将 `public/js/teacher-classroom.js` 中的学生答题抽屉/复盘浮层拆出为 `public/js/teacher-classroom-detail.js`，将课程选择弹窗与历史批次列表拆出为 `public/js/teacher-classroom-picker.js`。
+- **学生端学习单拆分**：将 `public/js/worksheet.js` 中的复盘与教师演示模式拆出为 `public/js/worksheet-replay.js`，同步更新 `public/worksheet.html` 加载顺序。
+- **运维脚本与测试去耦合**：收紧 `scripts/upgrade_deploy.ps1` 的进程清理范围至目标目录，将 `verify_classroom_v2.js` 与 `verify_l16_v04_import.js` 改为动态空闲端口，移除 `verify_classroom_flow.js` 中的硬编码桌面路径。
+
 ## [v1.7.0] - 2026-12-18
 
 ### 模块化拆分
