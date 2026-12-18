@@ -2,6 +2,17 @@
 
 本项目为中小学课堂作业收发平台，以下记录各版本的主要功能与改动。
 
+## [v1.5.0] - 2026-12-18
+
+### 新增与优化
+- **在线课堂学习单与互动网页嵌入**：支持 Word 学习单解析、HTML 互动网页零改动嵌入（`/classroom-apps`）、课堂批次控制、SSE 实时进度同步、阶段达成度统计与教师复核。
+- **防抄袭检测、证据链批改与多渠道 AI 轮询**：支持同设备/同哈希防抄袭记录（不误扣宠物积分）、基于课程依据的证据链自动批改、结构化 Word 学习单识别，以及多渠道 AI Key 自动轮询与故障切换。
+- **任务附件与权限隔离模块**：新增 `server/routes/assignments.js` 与教师/学生任务管理界面，支持附件可见范围控制、临时访问口令与 Range 下载。
+- **工程化与安全加固**：
+  - 统一 `server/index.js` 对 `/js/teacher*.js` 的教师端鉴权拦截，补齐 `teacher-assignments.js` 的访问保护。
+  - 将 `homework_assignments` 与 `homework_assignment_files` 建表语句统一收口至 `server/db.js`，并重构 `server/routes/assignments.js` 提升可读性。
+  - 新增 `npm test`（`scripts/run_tests.js`）一键回归测试入口，规范依赖外部素材的测试在缺素材时输出 `SKIP`；清理历史备份文件与已合并旧分支。
+
 ## [v1.4.0] - 2026-11-22
 
 ### 新增与优化

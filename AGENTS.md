@@ -5,15 +5,16 @@
 ## 核心目录与文件
 - `server/index.js`：服务入口，默认监听 `3000`（支持 `PORT`），负责教师端鉴权保护（`/teacher` 与 `/js/teacher*.js`）、`/classroom-apps` HTML 适配器注入及路由挂载。
 - `server/db.js`、`server/classroomDb.js`：主库与课堂学习单数据层；运行时数据在 `storage/`（`homework_platform.db`、`materials/`、`submissions/`、`worksheets/`、`references/`），`storage_exp/` 为实验库。
-- `server/routes/`：`api.js`（作业、资料、统计、批改）与 `classroom.js`（课堂互动、学习单、SSE）。
+- `server/routes/`：`api.js`（作业、资料、统计、批改）、`classroom.js`（课堂互动、学习单、SSE）与 `assignments.js`（任务与附件分发）。
 - `server/utils/`：`homeworkChecker.js`、`antiCopy.js`、`petSync.js`（对接电子宠物 `3001` 端口）、`docxWorksheetParser.js`、`htmlEmbedInjector.js`、`classroomAggregator.js`、`stageAttainment.js`、`stageReviewStore.js`、`auth.js`、`classroomAuth.js`、`sseHub.js`、`summaryExcel.js`。
 - `public/`：`index.html`（学生端）、`teacher.html` / `teacher-login.html`（教师端）、`worksheet.html`（学习单），以及 `js/`、`css/`、`vendor/`。
-- `scripts/`：启动、服务管理、升级部署、打包及数据导入脚本（`build_update_pack.ps1`、`upgrade_deploy.ps1`、`manage_service.ps1`、`Launcher.cs`、`UpgradeLauncher.cs`）。
+- `scripts/`：启动、服务管理、升级部署、打包、数据导入及测试脚本（`run_tests.js`、`build_update_pack.ps1`、`upgrade_deploy.ps1`、`manage_service.ps1`、`Launcher.cs`、`UpgradeLauncher.cs`）。
 - `tests/`：独立自动化验证脚本 `verify_*.js`。
 
 ## 常用命令
 - 启动服务：`npm start`（或 `node server/index.js`）。
 - 本地访问：学生端 `http://localhost:3000`，教师端 `http://localhost:3000/teacher`。
+- 全量回归：`npm test`（顺序运行所有 `tests/verify_*.js`，缺外部素材时自动 `SKIP`）。
 - 单项验证：直接执行 `node tests/verify_<模块>.js`。
 
 ## 关键约束与避坑
@@ -41,7 +42,7 @@
 - **小步提交**：一个功能或一个修复一次提交，提交说明写清做了什么。同一次任务里不要攒到几十个文件才提交，收工前工作区必须干净。
 - **发布前**：对应的 `tests/verify_*.js` 通过，`git status` 干净，且已提交。发布后向用户汇报提交哈希，并确认 `/api/info` 返回 200。
 - **不改测试迁就代码**：测试与代码冲突时，先判断是代码有问题还是需求变了。凡是会改变作业判定结果的规则（例如判合格、转教师复核），先问用户，不自行决定，改完在提交说明里写明。
-- **版本与文档**：功能性改动同步更新 `CHANGELOG.md` 和 `package.json` 版本号，新增或删除模块时更新本文件的“核心目录与文件”。
+- **版本与文档**：发版时同步更新 `CHANGELOG.md` 和 `package.json` 版本号（平时按功能或修复小步提交即可），新增或删除模块时更新本文件的“核心目录与文件”。
 - **本地与线上差异**：预览模式（`HOMEWORK_PREVIEW=1`）等只在本地生效的改动，必须在提交说明或本文件里写明，不要悄悄形成差异。
 - **依赖本机素材的测试**：缺素材时输出 SKIP，不报错退出。
 - **大文件**：`teacher.js`、`homeworkChecker.js`、`teacher-classroom.js` 已很大。新增功能优先放新模块，不继续往里堆；只在被迫修改这些文件时顺手拆出受影响的部分。
