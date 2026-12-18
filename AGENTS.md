@@ -5,9 +5,9 @@
 ## 核心目录与文件
 - `server/index.js`：服务入口，默认监听 `3000`（支持 `PORT`），负责教师端鉴权保护（`/teacher` 与 `/js/teacher*.js`）、`/classroom-apps` HTML 适配器注入及路由挂载。
 - `server/db.js`、`server/classroomDb.js`：主库与课堂学习单数据层；运行时数据在 `storage/`（`homework_platform.db`、`materials/`、`submissions/`、`worksheets/`、`references/`），`storage_exp/` 为实验库。
-- `server/routes/`：`api.js`（作业、资料、统计、批改）、`classroom.js`（课堂互动、学习单、SSE）与 `assignments.js`（任务与附件分发）。
+- `server/routes/`：`api.js`（薄聚合入口）及 `api/`（`helpers.js`、`authAndClasses.js`、`broadcastAndStats.js`、`materials.js`、`checkSettingsAndPresets.js`、`submissions.js`）、`classroom.js`（课堂互动、学习单、SSE）与 `assignments.js`（任务与附件分发）。
 - `server/utils/`：`homeworkChecker.js`、`grading/`（`fileExtractor.js`、`aiPool.js`、`presetMatcher.js`、`uploadGuard.js`、`classroomGrader.js`）、`pilotAssets.js`、`antiCopy.js`、`petSync.js`（对接电子宠物 `3001` 端口）、`docxWorksheetParser.js`、`htmlEmbedInjector.js`、`classroomAggregator.js`、`stageAttainment.js`、`stageReviewStore.js`、`auth.js`、`classroomAuth.js`、`sseHub.js`、`summaryExcel.js`。
-- `public/`：`index.html`（学生端）、`teacher.html` / `teacher-login.html`（教师端）、`worksheet.html`（学习单），以及 `js/`、`css/`、`vendor/`。
+- `public/`：`index.html`（学生端）、`teacher.html` / `teacher-login.html`（教师端）、`worksheet.html`（学习单），以及 `js/`（教师端拆分为 `teacher.js`、`teacher-materials.js`、`teacher-classes.js`、`teacher-summary-export.js`、`teacher-check-settings.js`、`teacher-preview-renderers.js`、`teacher-designer.js`、`teacher-classroom.js`、`teacher-assignments.js`）、`css/`、`vendor/`。
 - `scripts/`：启动、服务管理、升级部署、打包、数据导入及测试脚本（`deploy_home_win.ps1`、`run_tests.js`、`build_update_pack.ps1`、`upgrade_deploy.ps1`、`manage_service.ps1`、`Launcher.cs`、`UpgradeLauncher.cs`）。
 - `tests/`：独立自动化验证脚本 `verify_*.js`。
 
@@ -22,7 +22,7 @@
 - **保护真实数据**：严禁修改或清空 `storage/` 下的真实数据库与学生提交文件；调试实验优先使用 `tests/` 脚本或 `storage_exp/`。
 - **机房完全离线**：前端第三方库统一放 `public/vendor/`，禁止引用外网 CDN。
 - **检索必须避开冗余目录**：搜索或扫描时跳过 `dist_update/`（含多份历史升级包副本）、`public/_backup_*` 和 `public/vendor/`（含兆级打包库），避免污染结果和浪费 token。
-- **大文件局部读取**：`public/js/teacher.js`（约 156KB）、`public/js/teacher-classroom.js`（约 81KB）、`server/utils/homeworkChecker.js`（约 78KB）、`server/routes/api.js`（约 66KB）体积很大，改动前先按关键词定位再局部读取。
+- **大文件局部读取**：`public/js/teacher.js`（约 68KB）、`public/js/teacher-classroom.js`（约 90KB）、`public/js/worksheet.js`（约 70KB）体积较大，改动前先按关键词定位再局部读取。
 - **Windows 部署脚本规范**：改动 `.bat` 须保持纯 ASCII、CRLF 换行且首行 `cd /d "%~dp0"`；`.ps1` 须为 UTF-8 with BOM + CRLF。
 - **教师端脚本必须受鉴权保护**：新增或拆分的教师端前端脚本不得裸露在 `public/` 默认静态托管路径下，必须放入受鉴权保护的目录或在 `server/index.js` 的 `express.static` 之前统一挂载教师鉴权拦截路由。
 - **建表语句只能放在 db 层**：所有 `CREATE TABLE` 及表结构迁移逻辑统一写在 `server/db.js` 或 `server/classroomDb.js`，禁止散落到 `server/routes/` 或 `server/utils/` 中。

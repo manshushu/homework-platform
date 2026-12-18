@@ -2,6 +2,13 @@
 
 本项目为中小学课堂作业收发平台，以下记录各版本的主要功能与改动。
 
+## [v1.7.0] - 2026-12-18
+
+### 模块化拆分
+- **后端主路由拆分**：将 `server/routes/api.js` 拆分为 `server/routes/api/` 下的 6 个高内聚子模块（`helpers.js`、`authAndClasses.js`、`broadcastAndStats.js`、`materials.js`、`checkSettingsAndPresets.js`、`submissions.js`），原入口精简为薄聚合路由。
+- **教师端前端脚本拆分**：将 `public/js/teacher.js` 中的资料管理、班级与名册、提交汇总与 ZIP 导出、批改与 AI 渠道设置、Mind+/Word 预览渲染拆出为独立的 `public/js/teacher-*.js` 模块（全部受 `/js/teacher*.js` 统一鉴权保护），并同步更新 `public/teacher.html` 加载顺序。
+- **测试端口动态化**：将 `tests/verify_classroom_flow.js` 的固定端口改为动态分配空闲端口，消除与本机其他服务的端口冲突。
+
 ## [v1.6.0] - 2026-12-18
 
 ### 架构解耦与安全加固
