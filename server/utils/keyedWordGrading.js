@@ -1,10 +1,13 @@
 'use strict';
-const path=require('node:path'),w=require('./wordAnswerEvidence');
+const w=require('./wordAnswerEvidence');
+const pilotAssets=require('./pilotAssets');
 let standard;
 function a13Worksheet(file) {
  try {
    if (!standard) {
-     const doc=w.openWord(path.join(__dirname,'../pilot/a13-blank-v02.docx'));
+     const assetPath=pilotAssets.resolvePilotAsset('a13-blank-v02.docx');
+     if(!assetPath)return null;
+     const doc=w.openWord(assetPath);
      const q=w.choices(doc);
      if(q.length!==3 || !q[0].options[0][1].includes('否则') || !q[1].options[1][1].includes('侦测颜色') || !q[2].options[0][1].includes('错误复制'))return null;
      standard={doc, keys:Object.fromEntries(q.map((x,i)=>[x.stem,['A','B','A'][i]]))};

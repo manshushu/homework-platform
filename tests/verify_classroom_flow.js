@@ -92,8 +92,70 @@ async function uploadLessonFiles(teacherCookie, docxPath, htmlPath) {
   return { status: res.status, json };
 }
 
+function seedTestWorksheet(storageDir) {
+  const seedDir = path.join(storageDir, 'worksheet_seeds');
+  const assetDir = path.join(seedDir, 'g7_l14_seg');
+  fs.mkdirSync(assetDir, { recursive: true });
+  fs.writeFileSync(path.join(assetDir, 'app.html'), '<!doctype html><html><body><div id="t1"></div><div id="t2"></div></body></html>', 'utf8');
+  fs.writeFileSync(path.join(seedDir, 'g7_l14_seg.json'), JSON.stringify({
+    id: 'g7_l14_seg',
+    version: '1.0.0',
+    lessonCode: 'G7-L14',
+    title: '第14课 探秘语义分析分词算法',
+    moduleType: 'iframe_app',
+    activities: [
+      {
+        id: 'act_1',
+        order: 1,
+        title: '活动一：歧义侦探',
+        iframeFile: 'app.html',
+        iframeQuery: '?activity=1&embed=1',
+        items: [
+          { id: 'item_1_cut1', type: 'short_text', label: '断句1', required: true },
+          { id: 'item_1_cut2', type: 'short_text', label: '断句2', required: true },
+          { id: 'item_1_choice', type: 'single_choice', label: '判断', options: [{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }], correctValue: 'B', required: true }
+        ]
+      },
+      {
+        id: 'act_2',
+        order: 2,
+        title: '活动二：中文分词实验室',
+        iframeFile: 'app.html',
+        iframeQuery: '?activity=2&embed=1',
+        items: [
+          {
+            id: 'item_2_tbl',
+            type: 'table',
+            label: '对比记录表',
+            headers: ['测试句子', '正向', '逆向', '结论'],
+            rows: [
+              [{ type: 'text', text: '研究生命的起源' }, { type: 'text', text: '研究生 / 命 / 的 / 起源' }, { type: 'input' }, { type: 'choice', options: ['正向', '逆向', '都对'] }],
+              [{ type: 'text', text: '南京市长江大桥' }, { type: 'input' }, { type: 'input' }, { type: 'choice', options: ['正向', '逆向', '都对'] }],
+              [{ type: 'text', text: '花生长在地里' }, { type: 'input' }, { type: 'input' }, { type: 'choice', options: ['正向', '逆向', '都错'] }]
+            ],
+            required: true
+          },
+          { id: 'item_2_conclusion', type: 'single_choice', label: '结论思考', options: [{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }], correctValue: 'B', required: true }
+        ]
+      },
+      {
+        id: 'act_3',
+        order: 3,
+        title: '活动三：Token 体验角',
+        iframeFile: 'app.html',
+        iframeQuery: '?activity=3&embed=1',
+        items: [
+          { id: 'item_3_count', type: 'short_text', label: '填写观察', required: true },
+          { id: 'item_3_choice', type: 'single_choice', label: '规律总结', options: [{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }], correctValue: 'B', required: true }
+        ]
+      }
+    ]
+  }), 'utf8');
+}
+
 async function run() {
   const tmpStorage = fs.mkdtempSync(path.join(os.tmpdir(), 'hw-classroom-exp-'));
+  seedTestWorksheet(tmpStorage);
   const serverProc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'index.js')], {
     cwd: path.join(__dirname, '..'),
     env: {

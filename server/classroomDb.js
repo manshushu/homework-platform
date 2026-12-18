@@ -120,7 +120,9 @@ function initClassroomSchema() {
 }
 
 function syncBuiltinTemplates() {
-  const dir = path.join(__dirname, 'data', 'worksheets');
+  const dir = process.env.WORKSHEET_SEED_DIR
+    ? path.resolve(process.env.WORKSHEET_SEED_DIR)
+    : path.join(path.dirname(worksheetsDir), 'worksheet_seeds');
   if (!fs.existsSync(dir)) return;
 
   // Clean up legacy sample template if no batches reference it
@@ -152,8 +154,7 @@ function syncBuiltinTemplates() {
 
       const tplId = String(parsed.id);
       const existing = db.prepare('SELECT config_json FROM worksheet_templates WHERE id = ? AND version = ?').get(tplId, String(parsed.version));
-      const needsUpgradeTable = existing && tplId === 'g7_l14_seg' && !String(existing.config_json || '').includes('"type":"table"');
-      if (!existing || needsUpgradeTable) {
+      if (!existing) {
         upsert.run(
           tplId,
           String(parsed.version),

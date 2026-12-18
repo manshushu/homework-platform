@@ -1,12 +1,12 @@
 'use strict';
 // Trial output only. Never changes a submission, sends feedback or grants rewards.
 const w=require('./wordAnswerEvidence'),k=require('./scratchLessonChecks');
+const pilotAssets=require('./pilotAssets');
 const fs=require('node:fs'),p=require('node:path'),crypto=require('node:crypto');
-const ASSET=p.join(__dirname,'../pilot/a13-blank-v02.docx');
 const norm=x=>String(x??'').normalize('NFKC');
 const supported=preset=>/^A13[-_\s].*飞天小猫/.test(norm(preset?.name));
-function preview(rows,preset,{limit=250,asset=ASSET}={}){
- if(!supported(preset))return null;
+function preview(rows,preset,{limit=250,asset=pilotAssets.resolvePilotAsset('a13-blank-v02.docx')}={}){
+ if(!supported(preset)||!asset||!fs.existsSync(asset))return null;
  const ref=w.openWord(asset), qs=w.choices(ref);
  if(qs.length!==3||!qs[0].stem.includes('普通造型')||!qs[1].stem.includes('红剑')||!qs[2].stem.includes('复制'))throw Error('A13 v02 reference mismatch');
  const keys=Object.fromEntries(qs.map((x,i)=>[x.stem,['A','B','A'][i]]));

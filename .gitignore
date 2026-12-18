@@ -16,6 +16,7 @@ server/data/roster.json
 public/_backup_*/
 storage/references/
 storage/worksheets/
+storage/worksheet_seeds/
 storage_exp/
 
 _deploy_backups/

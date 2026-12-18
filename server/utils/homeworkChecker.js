@@ -6,6 +6,7 @@ const smart = require('./evidenceGrading');
 const policy = require('./worksheetPolicy');
 const aiUsage = require('./aiUsage');
 const anchors = require('./functionalEvidence');
+const pilotAssets = require('./pilotAssets');
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp']);
 const CODE_EXTS = new Set(['.py', '.html', '.htm', '.css', '.js', '.txt', '.md', '.json', '.xml', '.c', '.cpp', '.ino']);
@@ -1610,7 +1611,10 @@ function acceptMinimalWorksheet(exact,filePath,enabled) {
   let useful=false;
   if (d.reviewMode==='a13_keyed_observed') {
     try {
-      a13BlankFingerprint ||= wordFingerprint(path.join(__dirname,'../pilot/a13-blank-v02.docx'));
+      if (!a13BlankFingerprint) {
+        const assetPath = pilotAssets.resolvePilotAsset('a13-blank-v02.docx');
+        if (assetPath) a13BlankFingerprint = wordFingerprint(assetPath);
+      }
       if (a13BlankFingerprint&&wordFingerprint(filePath)===a13BlankFingerprint) {
         return {...exact,status:'needs_revision',score:53,feedback:'这份学习单还是空白原件，请填好后再交。',detail:{...d,reviewNeeded:false,reviewReason:'',gradingVersion:9,reviewMode:'confirmed_blank_worksheet'}};
       }
