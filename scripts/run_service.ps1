@@ -32,7 +32,7 @@ function Rotate-Log($path, $maxBytes) {
 
 function Stop-OrphanNode {
     Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($_.CommandLine -and $_.CommandLine -like "*server*index.js*") {
+        if ($_.CommandLine -and $_.CommandLine -like "*$AppDir*" -and $_.CommandLine -like "*server*index.js*") {
             Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
         }
     }

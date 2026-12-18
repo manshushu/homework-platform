@@ -5,6 +5,7 @@ const homeworkChecker = require('./homeworkChecker');
 
 const materialHashCache = new Map();
 const summaryCache = new Map();
+const MAX_MATERIAL_HASH_CACHE = 400;
 const MAX_SUMMARY_CACHE = 400;
 
 function computeFileSha256(filePath) {
@@ -47,7 +48,13 @@ function getMaterialHashMap(materials = []) {
       let hash = materialHashCache.get(cacheKey);
       if (!hash) {
         hash = computeFileSha256(mat.file_path);
-        if (hash) materialHashCache.set(cacheKey, hash);
+        if (hash) {
+          if (materialHashCache.size >= MAX_MATERIAL_HASH_CACHE) {
+            const firstKey = materialHashCache.keys().next().value;
+            materialHashCache.delete(firstKey);
+          }
+          materialHashCache.set(cacheKey, hash);
+        }
       }
       if (hash && !hashMap.has(hash)) {
         hashMap.set(hash, {

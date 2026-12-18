@@ -234,10 +234,21 @@ function handleSubmissionUpload(req, res, next) {
 // -------------------------------------------------------------
 router.post('/teacher/login', (req, res) => {
   try {
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+    const limit = auth.checkLoginRateLimit(clientIp);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        success: false,
+        code: 'TOO_MANY_ATTEMPTS',
+        message: `尝试次数过多，请 ${limit.retryAfterSeconds} 秒后再试`
+      });
+    }
     const password = String((req.body && req.body.password) || '');
     if (!auth.verifyTeacherPassword(password)) {
+      auth.recordLoginFailure(clientIp);
       return res.status(401).json({ success: false, message: '教师密码错误，请重试' });
     }
+    auth.clearLoginFailures(clientIp);
     const token = auth.createSessionToken();
     auth.setSessionCookie(res, token);
     res.json({ success: true, message: '登录成功' });

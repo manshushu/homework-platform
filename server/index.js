@@ -12,8 +12,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Request body parser
-app.use(express.json({ limit: '100mb' }));
-app.use(express.urlencoded({ extended: true, limit: '100mb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Guard teacher page & script before static asset serving
 function serveTeacherPage(req, res) {
@@ -93,8 +93,14 @@ app.get('/', (req, res) => {
 
 // Fallback error handler
 app.use((err, req, res, next) => {
-  console.error('服务异常:', err);
-  res.status(500).json({ success: false, message: err.message || '服务器内部异常' });
+  const status = err?.status || err?.statusCode || 500;
+  if (status >= 500) {
+    console.error('服务异常:', err);
+  }
+  res.status(status).json({
+    success: false,
+    message: status === 413 ? '请求体过大' : (err.message || '服务器内部异常')
+  });
 });
 
 // Start listening

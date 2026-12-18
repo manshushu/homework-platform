@@ -4,6 +4,63 @@ const db = require('../db');
 const COOKIE_NAME = process.env.HOMEWORK_PREVIEW==='1' ? 'hp_preview_teacher_session' : 'hp_teacher_session';
 const DEFAULT_PASSWORD = '888888';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const LOGIN_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const LOGIN_LOCK_MS = 5 * 60 * 1000; // 5 minutes
+const LOGIN_MAX_ATTEMPTS = 5;
+const MAX_RATE_LIMIT_ENTRIES = 500;
+const loginFailuresByIp = new Map();
+
+function normalizeIpKey(ip) {
+  return String(ip || 'unknown').trim().slice(0, 128) || 'unknown';
+}
+
+function checkLoginRateLimit(ip) {
+  const key = normalizeIpKey(ip);
+  const entry = loginFailuresByIp.get(key);
+  if (!entry) return { allowed: true, retryAfterSeconds: 0 };
+  const now = Date.now();
+  if (entry.lockedUntil && entry.lockedUntil > now) {
+    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)) };
+  }
+  if (entry.lockedUntil && entry.lockedUntil <= now) {
+    loginFailuresByIp.delete(key);
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  if (now - entry.windowStart > LOGIN_WINDOW_MS) {
+    loginFailuresByIp.delete(key);
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+function recordLoginFailure(ip) {
+  const key = normalizeIpKey(ip);
+  const now = Date.now();
+  let entry = loginFailuresByIp.get(key);
+  if (!entry || now - entry.windowStart > LOGIN_WINDOW_MS) {
+    entry = { count: 0, windowStart: now, lockedUntil: 0 };
+  }
+  entry.count += 1;
+  if (entry.count >= LOGIN_MAX_ATTEMPTS) {
+    entry.lockedUntil = now + LOGIN_LOCK_MS;
+  }
+  if (!loginFailuresByIp.has(key) && loginFailuresByIp.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = loginFailuresByIp.keys().next().value;
+    loginFailuresByIp.delete(oldestKey);
+  }
+  loginFailuresByIp.set(key, entry);
+  return {
+    locked: Boolean(entry.lockedUntil && entry.lockedUntil > now),
+    remainingAttempts: Math.max(0, LOGIN_MAX_ATTEMPTS - entry.count)
+  };
+}
+
+function clearLoginFailures(ip) {
+  loginFailuresByIp.delete(normalizeIpKey(ip));
+}
+
+function resetLoginRateLimits() {
+  loginFailuresByIp.clear();
+}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -153,5 +210,9 @@ module.exports = {
   isTeacherAuthenticated,
   setSessionCookie,
   clearSessionCookie,
-  requireTeacherAuth
+  requireTeacherAuth,
+  checkLoginRateLimit,
+  recordLoginFailure,
+  clearLoginFailures,
+  resetLoginRateLimits
 };

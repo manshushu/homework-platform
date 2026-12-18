@@ -19,7 +19,7 @@ foreach ($sub in @('public', 'server', 'scripts')) {
     $srcSub = Join-Path $RootDir $sub
     $dstSub = Join-Path $PackDir $sub
     if (Test-Path $srcSub) {
-        $null = robocopy $srcSub $dstSub /MIR /NFL /NDL /NJH /NJS /NC /NS
+        $null = robocopy $srcSub $dstSub /MIR /NFL /NDL /NJH /NJS /NC /NS /XF roster.json *.bak* /XD _backup_*
         if ($LASTEXITCODE -ge 8) {
             throw "复制目录 $sub 失败"
         }
