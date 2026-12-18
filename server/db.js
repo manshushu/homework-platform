@@ -206,6 +206,30 @@ function initSchema() {
       created_at TEXT DEFAULT (datetime('now', 'localtime')),
       updated_at TEXT DEFAULT (datetime('now', 'localtime'))
     );
+
+    CREATE TABLE IF NOT EXISTS homework_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      class_name TEXT NOT NULL,
+      preset_id INTEGER NOT NULL,
+      preset_name TEXT NOT NULL,
+      title TEXT NOT NULL,
+      instructions TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'draft',
+      access_key TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS homework_assignment_files (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      assignment_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      disk_name TEXT NOT NULL UNIQUE,
+      size INTEGER NOT NULL,
+      visibility TEXT NOT NULL DEFAULT 'teacher',
+      FOREIGN KEY(assignment_id) REFERENCES homework_assignments(id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_hw_assignment_files_task ON homework_assignment_files(assignment_id, id);
   `);
 
   // Idempotent migration for submission check fields
