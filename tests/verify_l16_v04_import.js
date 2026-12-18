@@ -7,7 +7,12 @@ const { spawn } = require('node:child_process');
 const { parseDocxWorksheet } = require('../server/utils/docxWorksheetParser');
 const { planLessonBinding } = require('../server/utils/worksheetHtmlBinding');
 
-const L16_DIR = process.env.L16_SOURCE || 'C:\\Users\\mann\\Desktop\\上课\\01_七年级人工智能\\第二单元_智能语音技术\\第16课_探秘语音合成技术';
+const L16_DIR = process.env.L16_SOURCE || '';
+const requiredFiles = ['语音合成_学习单_v04.docx', '语音合成_学习单_参考答案_v04.docx', '语音合成_学生网页_v04.html'];
+if (!L16_DIR || !requiredFiles.every((name) => fs.existsSync(path.join(L16_DIR, name)))) {
+  console.log('SKIP: set L16_SOURCE with v04 fixtures to run L16 v04 import test');
+  process.exit(0);
+}
 const docxBuf = fs.readFileSync(path.join(L16_DIR, '语音合成_学习单_v04.docx'));
 const ansDocxBuf = fs.readFileSync(path.join(L16_DIR, '语音合成_学习单_参考答案_v04.docx'));
 const htmlStr = fs.readFileSync(path.join(L16_DIR, '语音合成_学生网页_v04.html'), 'utf8');

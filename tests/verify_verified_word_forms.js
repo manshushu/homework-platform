@@ -2,6 +2,7 @@
 const a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const w=require('../server/utils/wordAnswerEvidence'),v=require('../server/utils/verifiedWordForms');
 const root=process.env.GRADE_FIXTURE_LESSON_ROOT;
+if(!root||!fs.existsSync(root)){console.log('SKIP: set GRADE_FIXTURE_LESSON_ROOT to run verified word forms test');process.exit(0);}
 function file(n,inc){const folders=fs.readdirSync(root).filter(x=>x.startsWith(n));const folder=path.join(root,folders[0]);const name=fs.readdirSync(folder).find(x=>x.endsWith('v02.docx')&&x.includes(inc)&&(/\u53c2\u8003/.test(inc)||!/\u53c2\u8003/.test(x)));a(name);return path.join(folder,name);}
 const d=w.openWord(file('第13课','学习单'));
 const key=w.openWord(file('第13课','参考答案'));

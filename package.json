@@ -4,7 +4,8 @@
   "description": "中小学课堂作业收发平台",
   "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node scripts/run_tests.js"
   },
   "keywords": [
     "education",

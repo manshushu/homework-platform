@@ -1,7 +1,12 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),os=require('node:os');
-const root=path.join(__dirname,'..'),store=fs.mkdtempSync(path.join(os.tmpdir(),'radio06-'));
 const src=process.env.L16_SOURCE;
+const required=['语音合成_学习单_参考答案_v06.docx','语音合成_学生网页_v06_平台适配版.html'];
+if(!src||!required.every(name=>fs.existsSync(path.join(src,name)))){
+ console.log('SKIP: set L16_SOURCE with v06 fixtures to run radio v06 test');
+ process.exit(0);
+}
+const root=path.join(__dirname,'..'),store=fs.mkdtempSync(path.join(os.tmpdir(),'radio06-'));
 const browserTest=!!process.env.RADIO_UI;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let cookie='',api,server,browser,issues=[],bad=false,n=0;
