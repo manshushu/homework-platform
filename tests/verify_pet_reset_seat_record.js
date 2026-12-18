@@ -1,6 +1,7 @@
 'use strict';
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
-const dir='D:/在玩/电子宠物积分系统/src';
+const dir=process.env.PET_SYSTEM_SRC||'';
+if(!dir||!fs.existsSync(path.join(dir,'services/pwd-reset-queue.js'))){console.log('SKIP: set PET_SYSTEM_SRC to run external pet system reset-seat test');process.exit(0);}
 const file=path.join(dir,'services/pwd-reset-queue.js');
 const fake={id:42,username:'fixture',displayName:'模拟学生',passwordHash:'kept-old-hash',seatHistory:['fixture-seat']};
 let active='A',resets=0;
