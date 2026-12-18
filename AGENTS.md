@@ -1,4 +1,4 @@
-# 课堂作业收发平台 (`homework-platform` v1.4.0)
+# 课堂作业收发平台 (`homework-platform`)
 
 面向机房离线局域网的作业收发与课堂互动平台，基于 Node.js + Express 5 + `multer` + `adm-zip` + `xlsx` + SQLite（`storage/homework_platform.db`），集成作业收发、在线学习单（`/worksheet`）、互动网页嵌入（`/classroom-apps`）、防抄袭检测、自动批改及电子宠物积分联动。
 
@@ -22,6 +22,9 @@
 - **检索必须避开冗余目录**：搜索或扫描时跳过 `dist_update/`（含多份历史升级包副本）、`public/_backup_*` 和 `public/vendor/`（含兆级打包库），避免污染结果和浪费 token。
 - **大文件局部读取**：`public/js/teacher.js`（约 156KB）、`public/js/teacher-classroom.js`（约 81KB）、`server/utils/homeworkChecker.js`（约 78KB）、`server/routes/api.js`（约 66KB）体积很大，改动前先按关键词定位再局部读取。
 - **Windows 部署脚本规范**：改动 `.bat` 须保持纯 ASCII、CRLF 换行且首行 `cd /d "%~dp0"`；`.ps1` 须为 UTF-8 with BOM + CRLF。
+- **教师端脚本必须受鉴权保护**：新增或拆分的教师端前端脚本不得裸露在 `public/` 默认静态托管路径下，必须放入受鉴权保护的目录或在 `server/index.js` 的 `express.static` 之前统一挂载教师鉴权拦截路由。
+- **建表语句只能放在 db 层**：所有 `CREATE TABLE` 及表结构迁移逻辑统一写在 `server/db.js` 或 `server/classroomDb.js`，禁止散落到 `server/routes/` 或 `server/utils/` 中。
+- **课例内容不放进源码主干**：具体课例素材、学习单模板、示范作品等教学内容数据不放进源码主干目录（如 `server/`、`public/`），运行时通过 `storage/` 存放或界面导入，与系统代码解耦。
 
 ## 远程发布到 home-win
 - **发布规则**：代码修改并在本地通过对应 `tests/verify_*.js` 自动化验证后，直接推送到 `home-win` 更新生产环境（SSH 别名 `home-win`，生产目录 `D:\作业收发平台`，计划任务 `HomeworkPlatformServer`，服务端口 `3000`）。
