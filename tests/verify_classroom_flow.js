@@ -3,10 +3,20 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 const { spawn } = require('child_process');
+const { once } = require('events');
 
-const PORT = 3199;
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+let PORT = 0;
+let BASE_URL = '';
+
+async function getFreePort() {
+  const s = net.createServer().listen(0, '127.0.0.1');
+  await once(s, 'listening');
+  const p = s.address().port;
+  await new Promise((resolve) => s.close(resolve));
+  return p;
+}
 
 const L14_DOCX = 'C:/Users/mann/Desktop/上课/01_七年级人工智能/第二单元_智能语音技术/第14课_探秘语义分析分词算法/分词算法_学习单_v01.docx';
 const L14_HTML = 'C:/Users/mann/Desktop/上课/01_七年级人工智能/第二单元_智能语音技术/第14课_探秘语义分析分词算法/分词算法_学生网页_v01.html';
@@ -154,6 +164,8 @@ function seedTestWorksheet(storageDir) {
 }
 
 async function run() {
+  PORT = await getFreePort();
+  BASE_URL = `http://127.0.0.1:${PORT}`;
   const tmpStorage = fs.mkdtempSync(path.join(os.tmpdir(), 'hw-classroom-exp-'));
   seedTestWorksheet(tmpStorage);
   const serverProc = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'index.js')], {
